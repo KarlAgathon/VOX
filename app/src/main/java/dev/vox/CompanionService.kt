@@ -81,7 +81,7 @@ class CompanionService : AccessibilityService() {
 
     private fun focused(list: List<Window>): Node? {
         val window = list.firstOrNull { it.type == Window.TYPE_APPLICATION && it.isFocused && it.isActive } ?: return null
-        val node = window.root?.findFocus(Node.FOCUS_INPUT) ?: return null
+        val node = findFocus(Node.FOCUS_INPUT) ?: return null
         return node.takeIf {
             it.windowId == window.id && it.isFocused && it.isEnabled && it.isVisibleToUser &&
             it.isEditable && !it.protectedField()

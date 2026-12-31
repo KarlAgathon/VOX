@@ -5,3 +5,8 @@ local.properties
 .idea/
 app/src/main/jniLibs/
 app/src/main/assets/packs/
+
+*.jks
+*.p12
+*.keystore
+*.apk

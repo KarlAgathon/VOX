@@ -5,7 +5,7 @@
     <string name="copy">Copy text</string>
     <string name="listening">Listening…</string>
     <string name="finishing">Finishing…</string>
-    <string name="disclosure">VOX detects your keyboard and reads the focused editable field to insert dictation at the selection. Audio and field contents stay in memory on this device. Enable only if you agree.</string>
+    <string name="disclosure">Accessibility lets VOX detect the keyboard and focused field. When you tap V, VOX reads the field and selection to insert speech and check for edits. Microphone audio and text stay on this device. Enable only if you agree.</string>
     <style name="Theme.Vox" parent="android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">#081E42</item>
         <item name="android:statusBarColor">#081E42</item>

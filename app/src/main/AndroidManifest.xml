@@ -2,7 +2,6 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE"/>
-    <uses-permission android:name="android.permission.VIBRATE"/>
     <application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/extraction" android:label="VOX" android:icon="@drawable/vox"
         android:theme="@style/Theme.Vox" android:usesCleartextTraffic="false">
         <activity android:name=".MainActivity" android:exported="true">
