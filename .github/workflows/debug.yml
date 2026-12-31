@@ -25,7 +25,7 @@ jobs:
       - run: scripts/native.sh
       - run: ./gradlew testDebugUnitTest lintDebug assembleDebug
       - run: scripts/verify.sh
-      - run: scripts/smoke.sh
+      - run: scripts/smoke.sh --human
       - uses: actions/upload-artifact@v6
         with:
           name: VOX-0.1.0-arm64-debug

@@ -38,7 +38,7 @@ class Smoke {
             var matcher = java.util.regex.Pattern.compile("\"commit\",\"words\":\\[(.*?)\\]").matcher(log);
             while (matcher.find()) System.out.println(matcher.group(1).replaceAll("[{]\"text\":\"(.*?)\",[^}]*}[,]?", "$1 "));
             if (!log.contains("\"commit\"") || !log.contains("\"partial\"") || !lang.equals(detected))
-                throw new AssertionError(lang);
+                throw new AssertionError(lang+" detected="+detected+" events="+log.substring(Math.max(0,log.length()-300)));
         }
     }
 }
