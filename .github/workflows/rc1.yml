@@ -1,0 +1,55 @@
+name: Verify offline signature for VOX 0.1.1 RC1
+on:
+  push:
+    branches: [signing/vox-0.1.1-rc1]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53040183980
+          name: unsigned-for-offline-signing
+          path: build
+      - name: Apply public signature and verify exact signed APK
+        run: |
+          cd build
+          echo "::notice::$(sha256sum app-release-unsigned.apk)"
+          sha256sum -c ../signatures/unsigned.sha256
+          pip install apksigcopier==1.1.1
+          mkdir metadata
+          base64 --decode ../signatures/rc1.asc > metadata/APKSigningBlock
+          cp ../signatures/APKSigningBlockOffset metadata/
+          apksigcopier patch metadata app-release-unsigned.apk VOX-0.1.1-arm64-release.apk
+          cp ../signatures/VOX-0.1.1-arm64-release.apk.sha256 .
+          sha256sum -c VOX-0.1.1-arm64-release.apk.sha256
+          cd ..
+          scripts/verify.sh build/VOX-0.1.1-arm64-release.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: VOX-signed-rc1
+          path: build/VOX-0.1.1-arm64-release.apk*
+          if-no-files-found: error
+  prerelease:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: VOX-signed-rc1
+      - name: Publish only the approved prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh api repos/$GH_REPO/releases/505845788 --jq '.draft and .prerelease and .tag_name == "v0.1.1-rc1"')" = true
+          sha256sum -c VOX-0.1.1-arm64-release.apk.sha256
+          gh release upload v0.1.1-rc1 VOX-0.1.1-arm64-release.apk*
+          gh release edit v0.1.1-rc1 --draft=false --prerelease --latest=false

@@ -9,7 +9,7 @@ output=build/VOX-0.1.1-arm64-release.apk
 mkdir -p build
 "$tools/zipalign" -c -P 16 4 "$input"
 "$tools/apksigner" sign --ks "$keydir/vox.p12" --ks-key-alias vox \
-    --ks-pass "file:$keydir/password" --v4-signing-enabled false --out "$output" "$input"
+    --ks-pass "file:$keydir/password" --alignment-preserved true --v1-signing-enabled false --v4-signing-enabled false --out "$output" "$input"
 "$tools/apksigner" verify --verbose --print-certs "$output"
 scripts/verify.sh "$output"
 (cd build && sha256sum VOX-0.1.1-arm64-release.apk > VOX-0.1.1-arm64-release.apk.sha256)

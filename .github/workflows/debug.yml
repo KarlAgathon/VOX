@@ -1,7 +1,7 @@
 name: VOX debug
 on:
   push:
-    branches-ignore: [release/**]
+    branches-ignore: [release/**, signing/**]
     tags-ignore: [v0.1.1-rc1]
   pull_request:
   workflow_dispatch:
