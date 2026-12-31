@@ -32,3 +32,23 @@ jobs:
           name: VOX-0.1.0-arm64-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+  prerelease:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/debug/vox-0.1.0' && github.repository == 'KarlAgathon/VOX'
+    needs: debug
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VOX-0.1.0-arm64-debug
+      - name: Attach verified debug build to existing prerelease draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          test "$(gh api repos/$GH_REPO/releases/505836146 --jq '.draft and .prerelease')" = true
+          mv app-debug.apk VOX-v0.1.0-arm64-debug.apk
+          sha256sum VOX-v0.1.0-arm64-debug.apk > VOX-v0.1.0-arm64-debug.apk.sha256
+          gh release upload v0.1.0-debug VOX-v0.1.0-arm64-debug.apk*
+          gh release edit v0.1.0-debug --draft=false --prerelease --latest=false
