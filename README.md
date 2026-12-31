@@ -1,0 +1,44 @@
+# VOX 0.1.0 · Android debug MVP
+
+On-device dictation companion for ARM64 phones running Android 10 or later. VOX does not change your default keyboard. The normal mode uses an Android accessibility overlay and requires explicit microphone and accessibility consent.
+
+## Install and use
+
+1. Install the debug APK on a compatible phone. Allow space for both the APK and about 118 MiB of unpacked models.
+2. Launch VOX. It verifies and imports the bundled models even in airplane mode. If import fails, check storage and tap Retry.
+3. Allow microphone access. Read the accessibility disclosure before enabling VOX in system settings. Android may restrict accessibility for sideloaded applications.
+4. Keep Samsung Keyboard or Gboard selected. Focus a normal text field with the keyboard open. Tap V to dictate, tap again to finish or tap × to cancel. A long press opens language choices and Hide. Drag the icon to move it. Hide lasts until the keyboard closes and reopens.
+5. The preview stays in the overlay. VOX checks the original field, text and selection before writing the final result. Copy is manual. VOX does not press Send.
+6. If Android blocks the microphone, Settings offers an optional voice-only input method. Enable it and explicitly select it for dictation. Use Keyboards to return to the previous input method. No automatic switching occurs.
+
+The icon defaults to 44 dp with a minimum 48 dp touch area. Settings include opacity, position reset, vibration, punctuation, high-accuracy final processing and a silence timer. AUTO uses TinyLID with Silero speech detection once per utterance, limited to bs, en and de. Choose Bosanski for guaranteed Latin postprocessing of a Bosnian session. AUTO can misclassify short utterances. No audio files, telemetry, account or network permission are used. Copying places text on the Android clipboard.
+
+## Build from a checkout
+
+Linux x86-64, JDK 21, Android SDK 35, build tools 34.0.0 and 35.0.0, NDK r27c (27.2.12479018), Rust 1.101.0, Python 3, curl, binutils and bash. Set JAVA_HOME and ANDROID_HOME. Host smoke tests also require gcc, espeak and ffmpeg.
+
+```sh
+export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+rustup toolchain install 1.101.0 --profile minimal --target aarch64-linux-android
+rustup override set 1.101.0
+python3 scripts/fetch.py
+scripts/native.sh
+./gradlew testDebugUnitTest lintDebug assembleDebug
+scripts/verify.sh
+scripts/smoke.sh
+```
+
+The output is `app/build/outputs/apk/debug/app-debug.apk`. The workflow under .github/workflows produces a debug artifact only. The wrapper distribution is SHA-256 pinned. Debug keys are local to the build environment and APK bytes can vary. Repeat the fetch and native steps after deleting the root build directory. Large binaries and generated native code are excluded from Git.
+
+## Sources and licenses
+
+- [TinyASR Rust and C headers](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) under Apache 2.0. scripts/source.lock lists upstream Git blob IDs.
+- [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models) under Apache 2.0. app/src/main/assets/models.lock pins compressed sizes and LFS SHA-256 digests. The packs are bg-sr-hr-bs-sl-mk for Bosnian, en-ru-uk for English and fr-de for German, plus TinyLID and Silero VAD. The builder appends .pack so Android preserves the original gzip bytes.
+- [Silero VAD](https://github.com/snakers4/silero-vad) under MIT. Both license texts are included in app assets.
+
+## Known boundaries
+
+- Android does not expose a universal third-party FLAG_SECURE test to an accessibility service. VOX respects platform visibility and redaction, excludes password and Android 14+ accessibility-sensitive nodes, marks the overlay secure and uses no screen capture. Protection of every custom secure field cannot be guaranteed.
+- Accessibility text replacement is a checked read followed by a write. Android provides no atomic compare-and-set. Editors may reject changes, alter formatting or fail to restore a cursor. Unsupported fields may offer Copy or expose no editable node. The optional IME uses InputConnection instead.
+- Modern Android may reject a microphone foreground service or silence background input. The voice-only IME is also subject to platform policy. Recording is bounded by an in-memory queue, with failure on excessive recognition backlog. AUTO gives up after about 12 seconds without detected speech. Silence timing uses a fixed energy threshold. Disabling high accuracy selects greedy low-CPU processing. TinyASR still finalizes the stream.
+- See TESTING.md for verified results and outstanding device tests.

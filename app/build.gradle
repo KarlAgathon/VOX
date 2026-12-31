@@ -1,0 +1,44 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+    id 'org.jetbrains.kotlin.android' version '2.0.21'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.0.21'
+}
+android {
+    namespace 'dev.vox'
+    compileSdk 35
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+    defaultConfig {
+        applicationId 'dev.vox'
+        minSdk 29
+        targetSdk 35
+        versionCode 1
+        versionName '0.1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    buildFeatures { compose true }
+    androidResources { noCompress += 'pack' }
+    packaging { jniLibs { useLegacyPackaging = false } }
+}
+dependencies {
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.compose.material3:material3:1.3.1'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}
+
+tasks.register('checkRuntimeFiles') {
+    doLast {
+        def assets = file('src/main/assets')
+        new File(assets, 'models.lock').readLines().drop(1).each { line ->
+            def (sha, size, name) = line.split(' ')
+            if (new File(assets, "packs/${name}.pack").length() != size.toLong()) {
+                throw new GradleException('Run python3 scripts/fetch.py before building')
+            }
+        }
+        if (!file('src/main/jniLibs/arm64-v8a/libvox.so').exists()) {
+            throw new GradleException('Run scripts/native.sh before building')
+        }
+    }
+}
+preBuild.dependsOn checkRuntimeFiles

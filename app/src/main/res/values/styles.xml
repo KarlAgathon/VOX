@@ -1,0 +1,15 @@
+<resources>
+    <string name="tap">Tap to dictate</string>
+    <string name="keyboards">Keyboards</string>
+    <string name="disabled">Dictation disabled</string>
+    <string name="copy">Copy text</string>
+    <string name="listening">Listening…</string>
+    <string name="finishing">Finishing…</string>
+    <string name="disclosure">VOX detects your keyboard and reads the focused editable field to insert dictation at the selection. Audio and field contents stay in memory on this device. Enable only if you agree.</string>
+    <style name="Theme.Vox" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#081E42</item>
+        <item name="android:statusBarColor">#081E42</item>
+        <item name="android:navigationBarColor">#081E42</item>
+        <item name="android:windowBackground">#081E42</item>
+    </style>
+</resources>
