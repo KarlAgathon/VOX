@@ -8,8 +8,7 @@ import android.content.pm.ServiceInfo
 import android.media.*
 import android.os.*
 import java.io.File
-import java.util.concurrent.*
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.ArrayBlockingQueue
 import kotlin.concurrent.thread
 
 const val blocked = "Microphone unavailable. Check access or use VOX voice input in Settings."
@@ -19,42 +18,10 @@ class Turn(val update: (String) -> Unit, val done: (String?, String?) -> Unit) {
     @Volatile var stop = false
     @Volatile var cancelled = false
     var segment: ((String)->Unit)? = null
-    var selected = ""
     @Volatile var language = ""
     var terms:MixedTerms? = null
-    @Volatile var editing: AtomicBoolean? = null
-    fun finishNow() { stop = true; editing?.set(true) }
+    fun finishNow() { stop=true }
     fun cancel() { cancelled = true; finishNow() }
-}
-
-// Do not make the microphone or a new turn wait for an uninterruptible native model load.
-private object Rewrite {
-    private val worker = ScheduledThreadPoolExecutor(1)
-    private val busy = AtomicBoolean()
-    private var eviction: Future<*>? = null
-
-    fun run(path:String, prompt:String, skip:AtomicBoolean, seconds:Int):String? {
-        if (!busy.compareAndSet(false,true)) return null
-        val job = worker.submit(Callable {
-            try {
-                eviction?.cancel(false)
-                val editor = Editor()
-                try {
-                    editor.generate(path,prompt.encodeToByteArray(),skip)?.decodeToString()
-                } finally {
-                    eviction = worker.schedule({ editor.release() },60,TimeUnit.SECONDS)
-                }
-            } finally { busy.set(false) }
-        })
-        val until = System.nanoTime()+TimeUnit.SECONDS.toNanos(seconds.toLong())
-        while (!skip.get() && System.nanoTime()<until) {
-            try { return job.get(80,TimeUnit.MILLISECONDS) }
-            catch (_:TimeoutException) { /* Check for a tap during prompt evaluation. */ }
-            catch (_:ExecutionException) { return null }
-        }
-        skip.set(true)
-        return null
-    }
 }
 
 // Session ownership and UI callbacks are confined to the main looper.
@@ -183,44 +150,12 @@ class Mic : Service() {
     private fun edit(turn:Turn, raw:String):String {
         if (turn.cancelled || raw.isBlank()) return ""
         val lang=turn.language
-        val req=if (prefs.getBoolean("commands",false)) request(raw,lang) else null
         val standard=lang=="bs" && prefs.getBoolean("standardBs",true)
-        if (req==null) return when {
+        return when {
             standard -> standardBosnian(raw)
             prefs.getBoolean("polish",false) -> proofread(raw,lang)
             else -> raw
         }
-        val r=req.copy(body=req.body.ifBlank { turn.selected })
-        fun notice(message:String) = ui.post { if (!turn.cancelled) toast(message) }
-        if (r.body.isBlank()) {
-            notice("Select text or say the message with the command")
-            return ""
-        }
-        val fallback=if (standard) standardBosnian(r.body) else proofread(r.body,lang)
-        if (OfflineEditor.installed(this)==null) {
-            notice("Basic corrections only. Import Qwen3 in VOX for AI editing.")
-            return if (req.body.isBlank() && req.style!="grammar") "" else fallback
-        }
-        if (r.body.length>1200 || r.body.contains("<|")) {
-            notice("Text too long or unsupported. AI editing skipped.")
-            return if (req.body.isBlank()) "" else fallback
-        }
-        val skip=AtomicBoolean()
-        turn.editing=skip
-        val result=try {
-            if (turn.cancelled) return ""
-            ui.post { if (!turn.cancelled && running===turn && turn.editing===skip)
-                turn.update("Editing offline • Tap V to skip") }
-            Native().trim()
-            val seconds=if (prefs.getBoolean("longEdit",false)) 90 else 20
-            Rewrite.run(OfflineEditor.file(this).path,prompt(r),skip,seconds)?.let { validateEdit(r,it) }
-        } finally { turn.editing=null }
-        if (skip.get() || result==null || turn.terms?.retained(r.body,result)==false) {
-            notice(if (skip.get()) "AI edit skipped. Check the original text." else "AI edit unavailable. Check the original text.")
-            return if (req.body.isBlank()) "" else fallback
-        }
-        val revised=if (standard) standardBosnian(result) else result
-        return turn.terms?.restore(revised) ?: revised
     }
 
     private fun recognize(turn: Turn): String {
@@ -307,10 +242,10 @@ class Mic : Service() {
                     native.close(stream)
                     stream=0L
                     val edited=edit(turn,turn.terms?.restore(final) ?: final)
-                    val result=if (format) formatSpeech(edited,language) else edited
+                    val numbered=if (prefs.getBoolean("digits",true)) dictateDigits(edited,language) else edited
+                    val result=if (format) formatSpeech(numbered,language) else numbered
                     if (block===end) return result
                     turn.terms=null
-                    turn.selected=""
                     language=configured
                     turn.language=""
                     count=0

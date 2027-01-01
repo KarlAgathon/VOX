@@ -53,38 +53,21 @@ class VoxTest {
         assertEquals("Neznam.",Transcript("bs",true).read(json,true))
         assertEquals("Незнам.",Transcript("de",true,true).read(json,true))
     }
-    @Test fun spokenCommands() {
-        assertEquals(Request("bs","academic","Ovo je test."),request("Bosanski, ispravi akademski. Ovo je test.","bs"))
-        assertEquals(Request("bs","grammar","Tekst"),request("Tekst, ispravi gramatiku.","bs"))
-        assertEquals(Request("en","short","Hello there."),request("Shorten text, Hello there.","en"))
-        assertEquals(Request("de","academic",""),request("Akademisch umformulieren.","de"))
-        assertNull(request("Nemoj ispravi akademski pisati u tekstu.","bs"))
-        assertNull(request("Fix grammar.","bs"))
-    }
+
     @Test fun corrections() {
         assertEquals("Ja bih volio da mi bismo",proofread("Ja bi volio da mi bi smo","bs"))
         assertEquals("I don't think so!",proofread("i dont think so !","en"))
         assertEquals("Ich hoffe, dass du kommst.",proofread("Ich hoffe das du kommst.","de"))
         assertEquals("teh.io @teh",proofread("teh.io @teh","en"))
     }
-    @Test fun validate() {
-        val r=Request("bs","academic","Danas je 25.")
-        assertNull(validateEdit(r,"Danas je 26."))
-        assertNull(validateEdit(r,"<think>Danas je 25."))
-        assertEquals("Danas je 25.",validateEdit(r,"Данас је 25."))
-    }
-    @Test fun selectedDraft() {
-        assertEquals("dan",Selection("Dobar dan",9,6).selectedText())
-        assertEquals("",Selection("Dobar dan",-1,-1).selectedText())
-        assertEquals("",Selection("Dobar dan",0,0).selectedText())
-    }
+
+
     @Test fun mixedBosnian() {
         val terms=MixedTerms(defaultTerms)
         assertEquals("Koristim editor i scanner, OK, good. Guten Tag!",
             terms.restore("Koristim editor i skener, okej, gud. Guten tak!"))
         assertEquals("skener.ba i skenerima",terms.restore("skener.ba i skenerima"))
         assertTrue(terms.hints.contains("scanner"))
-        assertFalse(terms.retained("Otvori editor","Otvori uređivač"))
         assertEquals("Nova riječ",MixedTerms("nova rijec = nova riječ").restore("Nova rijec"))
     }
     @Test fun continuousDraft() {
@@ -134,13 +117,7 @@ class VoxTest {
         assertEquals("Novi",d.nextPart("Novi",true))
     }
 
-    @Test fun spokenLeadIn() {
-        for (prefix in listOf("OK, ", "Okej. ", "")) {
-            assertEquals(Request("bs","academic","Ja sam dobio pismo."),
-                request(prefix+"ispravi akademski, Ja sam dobio pismo.","bs"))
-        }
-        assertNull(request("OK, sve je u redu.","bs"))
-    }
+
     @Test fun editorWithoutCursor() {
         val d=Draft(Selection("AB",-1,-1))
         d.expect("X")
@@ -188,5 +165,14 @@ class VoxTest {
         val text="Ovi ljudi i oni. Guten Tag! OK, editor, scanner. @reko vreme.ba https://kae.ba REKO Video sam snimio."
         assertEquals(text,standardBosnian(text))
         assertEquals("Hvala, rekao sam.",standardBosnian("Hvala, rek'o sam."))
+    }
+
+    @Test fun digitsKeepLeadingZeros() {
+        assertEquals("Broj je 061.",dictateDigits("Broj je cifre nula šest jedan.","bs"))
+        assertEquals("061",dictateDigits("Digits zero six one","en"))
+        assertEquals("061!",dictateDigits("Ziffern null sechs eins!","de"))
+        assertEquals("007 i 42",dictateDigits("Cifre 0, nula sedam i cifre četiri dva","bs"))
+        assertEquals("Cifre su važne. Jedan, dva.",dictateDigits("Cifre su važne. Jedan, dva.","bs"))
+        assertEquals("Cifre jedan",dictateDigits("Cifre jedan","bs"))
     }
 }

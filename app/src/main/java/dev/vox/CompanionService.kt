@@ -181,14 +181,12 @@ class CompanionService : AccessibilityService() {
     private fun status() {
         val session=turn ?: return
         val recording=!session.stop
-        val editing=session.editing!=null
         val title=when {
-            editing -> "V · Skip edit"
             !recording -> getString(R.string.finishing)
             preview.isNotBlank() && prefs.getBoolean("preview",true) -> preview
             else -> "Listening"
         }
-        val mode=if (recording && !editing) (session.language.ifEmpty {
+        val mode=if (recording) (session.language.ifEmpty {
             prefs.getString("lang","auto") ?: "auto"
         }).uppercase()+"  " else ""
         val value=mode+title
@@ -362,7 +360,6 @@ class CompanionService : AccessibilityService() {
             }
             render()
         }
-        if (prefs.getBoolean("commands",false)) session.selected=before.selectedText()
         if (prefs.getBoolean("quick",false) && prefs.getBoolean("continuous",false)) {
             val state=Draft(before)
             draft=state

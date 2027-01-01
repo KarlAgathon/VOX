@@ -73,3 +73,25 @@ fun formatSpeech(text:String,language:String):String {
         .replace(Regex("""[ \t]+\n"""),"\n").replace(Regex("""\n[ \t,.:]+"""),"\n")
         .trim().lineSequence().joinToString("\n") { listLines(it.trim(),m) }
 }
+
+private class DigitSequence(cue:String, names:String) {
+    val digits=names.split(' ').mapIndexed { i,name -> name to i.toString() }.toMap()
+    private val item="""(?:[0-9]+|${digits.keys.joinToString("|")})(?![\p{L}\p{N}_])"""
+    val pattern=Regex("""(?<!\S)$cue[:,]?\s+($item(?:,?\s+$item)*)""",RegexOption.IGNORE_CASE)
+    val separator=Regex(""",?\s+""")
+}
+private val sequences=mapOf(
+    "bs" to DigitSequence("cifre","nula jedan dva tri četiri pet šest sedam osam devet"),
+    "en" to DigitSequence("digits","zero one two three four five six seven eight nine"),
+    "de" to DigitSequence("ziffern","null eins zwei drei vier fünf sechs sieben acht neun")
+)
+
+fun dictateDigits(text:String,language:String):String {
+    val seq=sequences[language] ?: return text
+    return seq.pattern.replace(text) { match ->
+        val number=match.groupValues[1].split(seq.separator).joinToString("") {
+            seq.digits[it.lowercase()] ?: it
+        }
+        if (number.length>=2) number else match.value
+    }
+}

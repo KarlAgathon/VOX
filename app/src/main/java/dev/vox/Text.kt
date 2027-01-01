@@ -25,9 +25,6 @@ fun bosnian(text: String) = buildString {
 }
 
 data class Selection(val text: String, val start: Int, val end: Int) {
-    fun selectedText():String =
-        if (start in 0..text.length && end in 0..text.length) text.substring(minOf(start,end),maxOf(start,end)) else ""
-
     fun addition(words: String): String? {
         if (start !in 0..text.length || end !in 0..text.length || words.isBlank()) return null
         val left = minOf(start,end)

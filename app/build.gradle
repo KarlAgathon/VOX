@@ -36,7 +36,7 @@ tasks.register('checkRuntimeFiles') {
                 throw new GradleException('Run python3 scripts/fetch.py before building')
             }
         }
-        if (['vox','editor'].any { !file('src/main/jniLibs/arm64-v8a/lib'+it+'.so').exists() }) {
+        if (['vox'].any { !file('src/main/jniLibs/arm64-v8a/lib'+it+'.so').exists() }) {
             throw new GradleException('Run scripts/native.sh before building')
         }
     }

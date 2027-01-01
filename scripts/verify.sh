@@ -22,7 +22,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         print("Verified",name)
     libs = [f for f in apk.namelist() if f.endswith(".so")]
     assert "lib/arm64-v8a/libvox.so" in libs
-    assert "lib/arm64-v8a/libeditor.so" in libs
+    assert "lib/arm64-v8a/libeditor.so" not in libs
     for lib in libs:
         assert lib.startswith("lib/arm64-v8a/")
         file = apk.extract(lib,"build/verify")

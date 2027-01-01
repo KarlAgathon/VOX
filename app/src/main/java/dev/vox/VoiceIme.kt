@@ -69,7 +69,6 @@ class VoiceIme : InputMethodService() {
                 button.setText(R.string.copy)
             }
         }
-        if (prefs.getBoolean("commands",false)) session.selected=initial[1].orEmpty()
         turn=session
         button.setText(R.string.listening)
         Dictation.start(this,session)

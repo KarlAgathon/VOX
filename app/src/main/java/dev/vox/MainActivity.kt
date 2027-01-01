@@ -162,8 +162,10 @@ class MainActivity : ComponentActivity() {
                         Toggle("punct","Punctuation")
                         Toggle("format","Paragraphs, lists & quotes")
                         Text("TinyPar formats longer speech. Say “novi pasus”, “prvo … drugo …” or “citiram … kraj citata”. English and German work too.")
-                        Toggle("polish","Spelling & grammar rules",false)
-                        Text("Quick corrections for Bosnian, English and German. No extra model needed.")
+                        Toggle("digits","Dictate digits")
+                        Text("Say “cifre nula šest jedan”, “digits zero six one” or “Ziffern null sechs eins” for 061.")
+                        Toggle("polish","Additional spelling rules",false)
+                        Text("English and German corrections. Standardni bosanski already includes Bosnian corrections.")
                         Toggle("refine","High-accuracy final pass")
                         Toggle("buzz","Vibrate on tap")
                         if (!quick) {
@@ -175,36 +177,6 @@ class MainActivity : ComponentActivity() {
                                         label={ Text(if (s==0) "Off" else "$s s") })
                                 }
                             }
-                        }
-                        var writing by remember { mutableStateOf(false) }
-                        OutlinedButton(onClick={ writing=!writing },modifier=Modifier.fillMaxWidth()) {
-                            Text(if (writing) "Hide writing tools" else "Voice commands & AI editing")
-                        }
-                        if (writing) {
-                        Toggle("commands","Voice commands",false)
-                        Toggle("longEdit","Allow up to 90 seconds for AI editing",false)
-                        Text("Default limit is 20 seconds. Tap V during editing to stop and use the original dictation. A selected draft stays unchanged if skipped.")
-                        Text("Say a command followed by your message in one turn, or select a draft and say the command alone. Review before sending.")
-                        Text("BS   Ispravi akademski · Ispravi gramatiku · Skrati tekst\nEN   Rewrite academically · Fix grammar · Shorten text\nDE   Akademisch umformulieren · Grammatik korrigieren · Text kürzen")
-                        Text("For AI editing download one Qwen3 model in your browser, then import the file. Larger models need more memory. Small models can change meaning or language. Normal dictation stays fast.")
-                        val status by OfflineEditor.status.collectAsState()
-                        val working=status.startsWith("Importing")
-                        val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-                            if (uri!=null) OfflineEditor.install(applicationContext,uri)
-                        }
-                        options.forEach { model ->
-                            OutlinedButton(onClick={
-                                try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(model.url))) }
-                                catch (_:android.content.ActivityNotFoundException) { toast("Open a browser to download the model") }
-                            }, modifier=Modifier.fillMaxWidth()) { Text(model.name) }
-                        }
-                        Button(enabled=!working,onClick={ picker.launch(arrayOf("*/*")) }) { Text("Import GGUF") }
-                        Text(status.ifEmpty { OfflineEditor.installed(this@MainActivity)?.let { "Ready · $it" } ?: "No editor model installed" })
-                        if (!working && OfflineEditor.installed(this@MainActivity)!=null) {
-                            TextButton(onClick={
-                                if (OfflineEditor.file(this@MainActivity).delete()) OfflineEditor.status.value="Model removed"
-                            }) { Text("Remove editor model") }
-                        }
                         }
                         Heading("Optional voice input")
                         Text("If Android blocks the floating microphone, enable VOX • Voice only and select it temporarily. Use Keyboards to switch back.")

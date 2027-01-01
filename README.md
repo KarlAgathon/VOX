@@ -53,7 +53,6 @@ The release variant disables debugging. The launcher disclosure explains why And
 
 Enable Quick chat under Get started. Tap V once and speak. After Silero detects speech followed by about 0.7 seconds of quiet, VOX finishes recognition and inserts the result once. Only the user sends it. Long pauses can end a message early. Tap V again to finish manually in noise. For short messages choose a language directly to skip language detection. High-accuracy final pass can be turned off to reduce computation.
 
-Automatic corrections and the generative editor are opt-in. See the 0.1.4 notes below.
 
 ## VOX 0.1.4
 
@@ -61,9 +60,7 @@ Quick chat offers pauses from 0.48 to 5 seconds. Enable Keep listening after ins
 
 Bosnian uses a personal vocabulary by default. It hints to the TinyASR final pass and restores exact phrases after recognition. Use one term or alias = spelling per line. This helps known mixed-language words, with no guarantee for arbitrary code switching. Set Bosanski explicitly for mixed messages.
 
-Spelling & grammar rules works without extra downloads. Voice commands supports a prefix or suffix, or a command by itself with a selection. Use Ispravi akademski, Ispravi gramatiku or Skrati tekst in Bosnian. English and German commands are listed in the app. A command in a separate phrase after a pause needs a selection.
 
-For generative editing, download one supported Qwen3 GGUF via an external browser and import it through the system picker. VOX checks its SHA-256 before replacing the local model. See OfflineEditor.kt for pinned Hugging Face revisions, sizes and checksums, including Qwen 1.7B Q8, 4B Q4 and Unsloth 0.6B Q4. Model licenses are Apache 2.0. The optional editor uses [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/a7a98e0fffed794396b3fbad4dcdbbc184963645) under MIT. scripts/editor.sh pins the source archive. No model is downloaded by the app. Editing is experimental, limited to short passages and may time out, change meaning or require significant memory. Always review before sending. The automatic rule set is limited and cannot perform academic rewriting on its own.
 
 ### Formatting
 
@@ -71,7 +68,6 @@ Paragraphs, lists & quotes enables the official TinyPar pack from the same pinne
 
 ### 0.1.4 response and insertion changes
 
-Bosnian commands accept an optional OK or Okej prefix. During offline editing tap V to end the session and skip the current rewrite. A 20 second default wait prevents a slow editor from blocking dictation indefinitely. Enable the 90 second option for longer edits. A skipped rewrite uses basic corrections for newly dictated text and leaves a selected draft alone. Only weights are reused for up to a minute between edits. No past prompts or conversation history are passed into the next request.
 
 A new tap on V dismisses an unclaimed Copy option and begins another dictation. The app waits for acknowledgement of asynchronous commits without repeating them. Copy remains an explicit fallback when a write cannot be confirmed.
 
@@ -82,3 +78,5 @@ Tap V to expand a compact status bar. Red indicates recording, grey indicates fi
 The Bosnian recognizer occasionally emits a 40 ms “Hvala” in silence. VOX ignores this specific timing pattern after a previous word and a gap. It preserves standalone thanks, normally timed words and words with no timing data. Model timings are estimates, so check the draft.
 
 Standardni bosanski is enabled by default for Bosnian, including Auto when BS is detected. It applies offline spelling, selected agreement rules and a limited vocabulary of standard Ijekavian forms. It cannot infer every dialect or intended pronoun. Disable it for verbatim dialect and turn off the separate spelling rules if needed.
+
+The generative editor, its native library and all rewriting commands have been removed. Opening VOX cleans up its private imported copy and temporary import. Any original download is left untouched. For digit sequences use cifre nula šest jedan, digits zero six one or Ziffern null sechs eins. A single digit word without a sequence remains literal.

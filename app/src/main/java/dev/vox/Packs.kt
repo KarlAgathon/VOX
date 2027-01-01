@@ -19,6 +19,10 @@ object Packs {
         (packs.values + vad + lid + para).all { File(c.home,it).length() > 0 }
 
     @Synchronized fun install(c: Context) {
+        // Retired editor cache only. Never touch the user's source file in Downloads.
+        scope.launch {
+            for (name in listOf("editor.gguf","editor.tmp")) File(c.noBackupFilesDir,name).delete()
+        }
         if (progress.value in 1..99) return
         if (ready(c)) { progress.value = 100; return }
         progress.value = 1
