@@ -256,6 +256,8 @@ class CompanionService : AccessibilityService() {
         val before = node.snapshot()
         generation++
         original = before
+        fun formatted(words:String) =
+            draft?.nextPart(words,prefs.getBoolean("paragraphPause",false)) ?: words
         val session = Turn({ words ->
             preview=words.takeLast(90)
             label.text=preview.ifBlank { if (draft!=null) "Listening • Tap V to stop" else "Listening…" }
@@ -265,6 +267,7 @@ class CompanionService : AccessibilityService() {
             val current=original ?: return@Turn
             val continuous=draft!=null
             val waiting=draft?.pending!=null
+            val output=words?.let { formatted(it) }
             turn=null
             draft=null
             original=null
@@ -272,7 +275,7 @@ class CompanionService : AccessibilityService() {
             when {
                 error!=null -> toast(error)
                 words.isNullOrBlank() -> if (!continuous) toast("No speech detected")
-                waiting || !insert(node,current,words) -> fallback=words
+                waiting || !insert(node,current,output ?: words) -> fallback=words
             }
             render()
         }
@@ -280,10 +283,11 @@ class CompanionService : AccessibilityService() {
         if (prefs.getBoolean("quick",false) && prefs.getBoolean("continuous",false)) {
             val state=Draft(before)
             draft=state
-            session.segment=part@{ words ->
+            session.segment=part@{ raw ->
                 sync()
                 if (turn!==session || node!=target) return@part
                 val current=original ?: return@part
+                val words=formatted(raw)
                 if (state.pending!=null || current.insert(words)==null || !insert(node,current,words)) {
                     cancel()
                     fallback=words

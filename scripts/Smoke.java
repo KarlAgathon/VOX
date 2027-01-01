@@ -39,7 +39,7 @@ class Smoke {
             String detected = asr.detect(lid, Files.readAllBytes(Path.of(vad)),pcm,pcm.length);
             String initial = asr.detect(lid, Files.readAllBytes(Path.of(vad)),pcm,Math.min(pcm.length,48000));
             System.out.println(lang+" AUTO="+detected+" first3s="+initial);
-            long h = asr.open(parts[1]+".tzf",vad,lang,true);
+            long h = asr.open(parts[1]+".tzf",vad,lang,true,"tinypar.tpar");
             if (lang.equals("bs")) asr.hint(h,"editor scanner OK good Guten Tag");
             StringBuilder events = new StringBuilder();
             for(int i=0;i<pcm.length;i+=1600) {
@@ -48,7 +48,7 @@ class Smoke {
             }
             events.append(new String(asr.feed(h,null,0),StandardCharsets.UTF_8));
             asr.close(h);
-            long warm = asr.open(parts[1]+".tzf",vad,lang,true);
+            long warm = asr.open(parts[1]+".tzf",vad,lang,true,"tinypar.tpar");
             asr.close(warm);
             asr.trim();
             String log = events.toString();

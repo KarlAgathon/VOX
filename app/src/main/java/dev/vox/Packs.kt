@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 val Context.prefs get() = getSharedPreferences("vox",Context.MODE_PRIVATE)
 val Context.home get() = File(filesDir,"models-1")
 val packs = mapOf("bs" to "bg-sr-hr-bs-sl-mk.tzf","de" to "fr-de.tzf","en" to "en-ru-uk.tzf")
+const val para = "tinypar.tpar"
 const val vad = "silero_vad.onnx"
 const val lid = "tinylid.bin"
 
@@ -15,7 +16,7 @@ object Packs {
     val progress = MutableStateFlow(0)
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     fun ready(c: Context) = File(c.home,"complete").exists() &&
-        (packs.values + vad + lid).all { File(c.home,it).length() > 0 }
+        (packs.values + vad + lid + para).all { File(c.home,it).length() > 0 }
 
     @Synchronized fun install(c: Context) {
         if (progress.value in 1..99) return

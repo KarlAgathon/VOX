@@ -188,6 +188,7 @@ class Mic : Service() {
         val native = Native()
         val refine = prefs.getBoolean("refine",true)
         val punctuation = prefs.getBoolean("punct",true)
+        val format = prefs.getBoolean("format",true)
         val configured = prefs.getString("lang","auto")!!
         var language = configured
         val vadFile = File(home,vad)
@@ -242,7 +243,7 @@ class Mic : Service() {
                     n = count
                 }
                 if (stream == 0L) {
-                    stream = native.open(File(home,packs.getValue(language)).path,vadFile.path,language,refine)
+                    stream = native.open(File(home,packs.getValue(language)).path,vadFile.path,language,refine,if (format) File(home,para).path else null)
                     if (language=="bs" && prefs.getBoolean("mixed",true)) {
                         val terms=MixedTerms(prefs.getString("terms",defaultTerms) ?: defaultTerms)
                         turn.terms=terms
@@ -262,7 +263,8 @@ class Mic : Service() {
                     val final=text!!.read(native.feed(stream,null,0).decodeToString(),true)
                     native.close(stream)
                     stream=0L
-                    val result=edit(turn,turn.terms?.restore(final) ?: final)
+                    val edited=edit(turn,turn.terms?.restore(final) ?: final)
+                    val result=if (format) formatSpeech(edited,language) else edited
                     if (block===end) return result
                     turn.terms=null
                     turn.selected=""

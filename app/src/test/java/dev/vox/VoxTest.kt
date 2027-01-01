@@ -109,4 +109,28 @@ class VoxTest {
         d.expect("test")
         assertFalse(d.accept(Selection("drugi tekst",11,11)))
     }
+    @Test fun paragraphsAndLists() {
+        assertEquals("Zdravo.\n\nDruga tema.",formatSpeech("Zdravo. Novi pasus. Druga tema.","bs"))
+        assertEquals("- hljeb\n- mlijeko\n- jaja",formatSpeech("Prvo hljeb, drugo mlijeko, treće jaja.","bs"))
+        assertEquals("Trebam kupiti:\n- hljeb\n- mlijeko\n- jaja",formatSpeech("Trebam kupiti hljeb, mlijeko i jaja.","bs"))
+        assertEquals("- bread\n- milk",formatSpeech("1. bread, 2. milk","en"))
+        assertEquals("- Brot\n- Milch",formatSpeech("Erstens Brot, zweitens Milch.","de"))
+        assertEquals("Jedan dan dva sata",formatSpeech("Jedan dan dva sata","bs"))
+        assertEquals("- hljeb\n- jaja",formatSpeech("Nova stavka hljeb nova stavka jaja","bs"))
+    }
+    @Test fun quotations() {
+        assertEquals("Rekao je „Dobar dan“.",formatSpeech("Rekao je citiram Dobar dan kraj citata.","bs"))
+        assertEquals("I said “hello”.",formatSpeech("I said open quote hello end quote.","en"))
+        assertEquals("„Hallo“",formatSpeech("Ich zitiere Hallo Ende des Zitats","de"))
+    }
+    @Test fun paragraphAfterPause() {
+        val d=Draft(Selection("",0,0))
+        assertEquals("Prvi",d.nextPart("Prvi",true))
+        d.expect("Prvi")
+        assertTrue(d.accept(Selection("Prvi",4,4)))
+        assertEquals("\n\nDrugi",d.nextPart("Drugi",true))
+        assertEquals("Drugi",d.nextPart("Drugi",false))
+        assertTrue(d.accept(Selection("",0,0)))
+        assertEquals("Novi",d.nextPart("Novi",true))
+    }
 }

@@ -9,6 +9,7 @@ typedef struct {
     tinyasr_models *model;
     tinyasr_session *session;
     char *path;
+    int paragraphs;
 } Stream;
 
 // Cache weights only. Each turn always gets a new decoder and audio state.
@@ -32,18 +33,26 @@ JNIEXPORT void JNICALL Java_dev_vox_Native_trim(JNIEnv *e, jobject self) {
 }
 
 JNIEXPORT jlong JNICALL Java_dev_vox_Native_open(JNIEnv *e, jobject self,
-    jstring path, jstring vad, jstring language, jboolean refine) {
+    jstring path, jstring vad, jstring language, jboolean refine, jstring paragraphs) {
     const char *p = (*e)->GetStringUTFChars(e,path,NULL);
     const char *v = (*e)->GetStringUTFChars(e,vad,NULL);
     const char *l = (*e)->GetStringUTFChars(e,language,NULL);
     Stream *s = take_idle();
-    if (s && (!p || strcmp(s->path,p))) { discard(s); s=NULL; }
+    if (s && (!p || strcmp(s->path,p) || s->paragraphs != (paragraphs != NULL))) { discard(s); s=NULL; }
     if (!s) s=calloc(1,sizeof(Stream));
     char err[512] = "Native initialization failed";
     if (s && p && v && l) {
         if (!s->model) {
             s->path = strdup(p);
             if (s->path) s->model = tinyasr_load_file(p,v,err,sizeof(err));
+            if (s->model && paragraphs) {
+                const char *file = (*e)->GetStringUTFChars(e,paragraphs,NULL);
+                if (file) {
+                    s->paragraphs = tinyasr_set_para_file(s->model,file,err,sizeof(err));
+                    (*e)->ReleaseStringUTFChars(e,paragraphs,file);
+                }
+                if (!s->paragraphs) { tinyasr_free(s->model); s->model=NULL; }
+            }
             if (s->model) tinyasr_set_threads(s->model,3);
         }
         if (s->model) {

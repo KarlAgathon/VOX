@@ -150,6 +150,12 @@ class Draft(private var baseline:Selection) {
         private set
     private var ours=false
 
+    fun nextPart(words:String, paragraph:Boolean):String {
+        if (!ours || baseline.text.isBlank()) return words
+        if (words.startsWith("- ") && baseline.text.lineSequence().last().startsWith("- ")) return "\n"+words
+        return if (paragraph && !baseline.text.endsWith("\n")) "\n\n"+words else words
+    }
+
     fun expect(words:String) {
         val (text,cursor)=baseline.insert(words) ?: return
         pending=Selection(text,cursor,cursor)

@@ -1,4 +1,4 @@
-"""Fetch only pinned upstream Rust sources and the five required runtime files."""
+"""Fetch only pinned upstream Rust sources and the six required runtime files."""
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor
 import hashlib, subprocess

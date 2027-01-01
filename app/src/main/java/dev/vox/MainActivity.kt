@@ -90,12 +90,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             Toggle("continuous","Keep listening after insert",false)
+                            Toggle("paragraphPause","New paragraph after each insert",false)
                             Text("With the floating V, each pause inserts another part. Tap V to finish or × to cancel the current part. Closing the keyboard or leaving the field stops recording. Only you send messages.")
                         }
                         Text("Drag V to move it. Hold for languages or Hide.")
                         Heading("Voice models")
                         when(progress) {
-                            100 -> Text("Installed  •  TinyASR INT4 + TinyLID + Silero")
+                            100 -> Text("Installed  •  TinyASR INT4 + TinyLID + Silero + TinyPar")
                             -1 -> {
                                 Text("Import failed. Check free space and retry.")
                                 Button(onClick={ Packs.install(applicationContext) }) { Text("Retry import") }
@@ -146,6 +147,8 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={prefs.edit().remove("x").remove("y").apply(); toast("Position reset")}) { Text("Reset position") }
                         Heading("Dictation")
                         Toggle("punct","Punctuation")
+                        Toggle("format","Paragraphs, lists & quotes")
+                        Text("TinyPar formats longer speech. Say “novi pasus”, “prvo … drugo …” or “citiram … kraj citata”. English and German work too.")
                         Toggle("polish","Spelling & grammar rules",false)
                         Text("Quick corrections for Bosnian, English and German. No extra model needed.")
                         Toggle("refine","High-accuracy final pass")
