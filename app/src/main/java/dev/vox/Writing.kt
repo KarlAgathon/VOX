@@ -26,6 +26,8 @@ fun request(text:String, language:String): Request? {
 
 private val fixes = mapOf(
     "bs" to mapOf("nezna" to "ne zna",
+        "ja bi mogao" to "ja bih mogao", "ja bi mogla" to "ja bih mogla",
+        "ja bi htio" to "ja bih htio", "ja bi htjela" to "ja bih htjela",
         "mi bi smo" to "mi bismo","vi bi ste" to "vi biste","ja bi želio" to "ja bih želio",
         "ja bi željela" to "ja bih željela", "ja bi volio" to "ja bih volio","ja bi voljela" to "ja bih voljela",
         "nebi" to "ne bi","nebi smo" to "ne bismo","nebi ste" to "ne biste","neznaš" to "ne znaš",

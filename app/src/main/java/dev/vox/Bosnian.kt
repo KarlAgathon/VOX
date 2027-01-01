@@ -32,8 +32,7 @@ private val standardForms = mapOf(
     "posle" to "poslije", "pre svega" to "prije svega", "dve" to "dvije",
     "savet" to "savjet", "čovek" to "čovjek", "čovik" to "čovjek",
     "jel ima" to "ima li", "dali može" to "da li može", "dali si" to "da li si",
-    "ja bi mogao" to "ja bih mogao", "ja bi mogla" to "ja bih mogla", "ja bi htio" to "ja bih htio",
-    "ja bi htjela" to "ja bih htjela", "nebi trebalo" to "ne bi trebalo"
+    "nebi trebalo" to "ne bi trebalo"
 )
 private val standardPattern=Regex(
     """(?<!\S)(?:${standardForms.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }})(?=$|\s|[.,!?:;…]+(?:\s|$))""",
