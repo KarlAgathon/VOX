@@ -176,4 +176,17 @@ class VoxTest {
         assertEquals("Vidimo se. Hvala.",Transcript("de",true).read(event("$message,$ghost"),true))
         assertEquals("Vidimo se. Hvala.",Transcript("bs",true).read(event("$message,"+ghost.replace("2.04","1.24").replace("2.08","1.28")),true))
     }
+
+    @Test fun everydayBosnian() {
+        assertEquals("Kaže da je rekao da je lijepo vrijeme.",standardBosnian("Kae da je rek’o da je lipo vrime."))
+        assertEquals("Rekao sam da ne znam, razumiješ?",standardBosnian("Reko sam da neznam , razumiš?"))
+        assertEquals("Ja bih htio da djeca uvijek imaju mlijeko.",standardBosnian("Ja bi htjeo da deca uvik imaju mleko."))
+        assertEquals("Gdje je dijete?",standardBosnian("Gde je dete?"))
+        assertEquals("Rješenje je sljedeće.",standardBosnian("Rešenje je sledeće."))
+    }
+    @Test fun preserveMeaning() {
+        val text="Ovi ljudi i oni. Guten Tag! OK, editor, scanner. @reko vreme.ba https://kae.ba REKO Video sam snimio."
+        assertEquals(text,standardBosnian(text))
+        assertEquals("Hvala, rekao sam.",standardBosnian("Hvala, rek'o sam."))
+    }
 }

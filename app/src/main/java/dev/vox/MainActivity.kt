@@ -100,6 +100,8 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Text("Auto selects one of these three languages after a few seconds. Bosnian uses Latin script.")
+                        Toggle("standardBs","Standardni bosanski")
+                        Text("Latinica i ijekavica · kae → kaže, rek’o → rekao, vrime → vrijeme. Radi offline.")
                         Heading("Chat")
                         var quick by remember { mutableStateOf(prefs.getBoolean("quick",false)) }
                         Row(verticalAlignment=Alignment.CenterVertically) {

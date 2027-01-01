@@ -184,14 +184,19 @@ class Mic : Service() {
         if (turn.cancelled || raw.isBlank()) return ""
         val lang=turn.language
         val req=if (prefs.getBoolean("commands",false)) request(raw,lang) else null
-        if (req==null) return if (prefs.getBoolean("polish",false)) proofread(raw,lang) else raw
+        val standard=lang=="bs" && prefs.getBoolean("standardBs",true)
+        if (req==null) return when {
+            standard -> standardBosnian(raw)
+            prefs.getBoolean("polish",false) -> proofread(raw,lang)
+            else -> raw
+        }
         val r=req.copy(body=req.body.ifBlank { turn.selected })
         fun notice(message:String) = ui.post { if (!turn.cancelled) toast(message) }
         if (r.body.isBlank()) {
             notice("Select text or say the message with the command")
             return ""
         }
-        val fallback=proofread(r.body,lang)
+        val fallback=if (standard) standardBosnian(r.body) else proofread(r.body,lang)
         if (OfflineEditor.installed(this)==null) {
             notice("Basic corrections only. Import Qwen3 in VOX for AI editing.")
             return if (req.body.isBlank() && req.style!="grammar") "" else fallback
@@ -214,7 +219,8 @@ class Mic : Service() {
             notice(if (skip.get()) "AI edit skipped. Check the original text." else "AI edit unavailable. Check the original text.")
             return if (req.body.isBlank()) "" else fallback
         }
-        return turn.terms?.restore(result) ?: result
+        val revised=if (standard) standardBosnian(result) else result
+        return turn.terms?.restore(revised) ?: revised
     }
 
     private fun recognize(turn: Turn): String {

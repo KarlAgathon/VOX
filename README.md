@@ -80,3 +80,5 @@ A new tap on V dismisses an unclaimed Copy option and begins another dictation. 
 Tap V to expand a compact status bar. Red indicates recording, grey indicates finishing. Hide live words in Floating icon for a language and status display. Quick chat inserts after the selected pause. Keep listening continues until stopped. VOX never presses Send.
 
 The Bosnian recognizer occasionally emits a 40 ms “Hvala” in silence. VOX ignores this specific timing pattern after a previous word and a gap. It preserves standalone thanks, normally timed words and words with no timing data. Model timings are estimates, so check the draft.
+
+Standardni bosanski is enabled by default for Bosnian, including Auto when BS is detected. It applies offline spelling, selected agreement rules and a limited vocabulary of standard Ijekavian forms. It cannot infer every dialect or intended pronoun. Disable it for verbatim dialect and turn off the separate spelling rules if needed.
