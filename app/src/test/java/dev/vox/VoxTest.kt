@@ -160,4 +160,20 @@ class VoxTest {
         assertFalse(d.waiting)
         assertFalse(d.accept(Selection("Zdravo",3,3)))
     }
+
+    @Test fun silentTail() {
+        val t=Transcript("bs",true)
+        val message="""{"text":"Vidimo se.","start":0,"end":1.2}"""
+        val ghost="""{"text":"Hvala.","start":2.04,"end":2.08}"""
+        val newline="""{"text":"\n","start":2.04,"end":2.04}"""
+        val spoken="""{"text":"Hvala!","start":2.04,"end":2.44}"""
+        fun event(words:String,type:String="commit")="""[{"type":"$type","words":[$words]}]"""
+        t.read(event(message))
+        assertEquals("Vidimo se.",t.read(event(ghost),true))
+        assertEquals("Vidimo se.",t.read(event("$message,$newline,$ghost","replace"),true))
+        assertEquals("Vidimo se. Hvala!",t.read(event("$message,$spoken","replace"),true))
+        assertEquals("Hvala.",Transcript("bs",true).read(event(ghost),true))
+        assertEquals("Vidimo se. Hvala.",Transcript("de",true).read(event("$message,$ghost"),true))
+        assertEquals("Vidimo se. Hvala.",Transcript("bs",true).read(event("$message,"+ghost.replace("2.04","1.24").replace("2.08","1.28")),true))
+    }
 }

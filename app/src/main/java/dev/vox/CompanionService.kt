@@ -57,6 +57,7 @@ class CompanionService : AccessibilityService() {
     private var menu = false
     private var fallback: String? = null
     private var preview = ""
+    private var reveal:android.animation.ValueAnimator?=null
     private lateinit var panel: LinearLayout
     private lateinit var icon: FrameLayout
     private lateinit var label: TextView
@@ -118,6 +119,7 @@ class CompanionService : AccessibilityService() {
                 verifying=null
                 generation++
             }
+            if (turn!=null && ::label.isInitialized) status()
             if (turn==null || original==current && draft?.waiting!=true) return
             if (draft?.accept(current)==true) original=current
             else {
@@ -138,6 +140,7 @@ class CompanionService : AccessibilityService() {
         preview = ""
     }
     private fun hide() {
+        reveal?.cancel()
         generation++
         cancel()
         menu = false
@@ -175,8 +178,37 @@ class CompanionService : AccessibilityService() {
         panel.addView(this)
     }
 
+    private fun status() {
+        val session=turn ?: return
+        val recording=!session.stop
+        val editing=session.editing!=null
+        val title=when {
+            editing -> "V · Skip edit"
+            !recording -> getString(R.string.finishing)
+            preview.isNotBlank() && prefs.getBoolean("preview",true) -> preview
+            else -> "Listening"
+        }
+        val mode=if (recording && !editing) (session.language.ifEmpty {
+            prefs.getString("lang","auto") ?: "auto"
+        }).uppercase()+"  " else ""
+        val value=mode+title
+        if (label.text!=value) label.text=value
+        if (label.tag!=recording) {
+            label.tag=recording
+            val dot=GradientDrawable().apply {
+                shape=GradientDrawable.OVAL
+                setColor(if (recording) 0xffff6464.toInt() else 0xffc2ccda.toInt())
+                setSize(dp(10),dp(10))
+            }
+            label.setCompoundDrawablesRelativeWithIntrinsicBounds(dot,null,null,null)
+        }
+    }
+
     private fun render() {
+        reveal?.cancel()
+        panel.clipBounds=null
         panel.removeAllViews()
+        panel.background=null
         val size = prefs.getInt("size",44)
         val touch = dp(max(size,48))
         icon = FrameLayout(this).apply {
@@ -212,14 +244,44 @@ class CompanionService : AccessibilityService() {
                 chip("Hide") { dismissed=true; hide() }
             }
             turn != null -> {
-                label = chip(preview.ifBlank { if (draft!=null) "Listening • Tap V to stop" else "Listening…" })
-                chip("×") { cancel(); render() }
+                panel.background=GradientDrawable().apply {
+                    setColor(navy)
+                    cornerRadius=touch/2f
+                }
+                label=chip("").apply {
+                    background=null
+                    width=minOf(dp(154),maxOf(dp(64),resources.displayMetrics.widthPixels/2-touch))
+                    setSingleLine()
+                    ellipsize=android.text.TextUtils.TruncateAt.START
+                    compoundDrawablePadding=dp(7)
+                    gravity=Gravity.CENTER_VERTICAL or Gravity.START
+                    textSize=14f
+                }
+                chip("×") { cancel(); render() }.apply {
+                    background=null
+                    contentDescription="Cancel dictation"
+                    textSize=22f
+                }
+                status()
             }
         }
         if (right) panel.addView(icon,touch,touch)
         if (panel.parent == null) {
             try { wm.addView(panel,params) }
             catch (_: WindowManager.BadTokenException) { hide(); return }
+        }
+        if (turn!=null && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            reveal=android.animation.ValueAnimator.ofFloat(0f,1f).apply {
+                duration=145
+                addUpdateListener {
+                    val t=it.animatedValue as Float
+                    val w=panel.width
+                    val visible=touch+((w-touch)*t).roundToInt()
+                    val left=if (right) w-visible else 0
+                    panel.clipBounds=if (t>=1f) null else Rect(left,0,left+visible,panel.height)
+                }
+                start()
+            }
         }
         panel.post { clamp() }
     }
@@ -268,7 +330,7 @@ class CompanionService : AccessibilityService() {
         fallback=null
         if (prefs.getBoolean("buzz",true)) icon.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
         turn?.let { it.finishNow()
-            label.setText(R.string.finishing)
+            status()
             return }
         sync()
         val node = target ?: return
@@ -281,7 +343,7 @@ class CompanionService : AccessibilityService() {
             draft?.nextPart(words,prefs.getBoolean("paragraphPause",false)) ?: words
         val session = Turn({ words ->
             preview=words.takeLast(90)
-            label.text=preview.ifBlank { if (draft!=null) "Listening • Tap V to stop" else "Listening…" }
+            status()
         }) { words,error ->
             sync()
             if (turn == null || node != target) return@Turn

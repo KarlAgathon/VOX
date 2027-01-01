@@ -49,7 +49,31 @@ data class Selection(val text: String, val start: Int, val end: Int) {
 class Transcript(private val lang: String, private val punctuation: Boolean, private val polish: Boolean = false) {
     private val fixed = mutableListOf<String>()
     private var partial = emptyList<String>()
-    private fun words(a: JSONArray?) = List(a?.length() ?: 0) { a!!.getJSONObject(it).getString("text") }
+    private var lastEnd = Double.NaN
+
+    // TinyASR sometimes decodes a silent tail as a one-frame Bosnian closing.
+    // TinyPar can replay the same tail in a full-session replacement.
+    private fun words(a: JSONArray?, commit:Boolean=false):List<String> {
+        if (a==null) return emptyList()
+        val out=mutableListOf<String>()
+        var previous=lastEnd
+        var hasWords=fixed.isNotEmpty()
+        for (i in 0 until a.length()) {
+            val word=a.getJSONObject(i)
+            val value=word.getString("text")
+            if (value.isBlank()) { out.add(value); continue }
+            val start=word.optDouble("start")
+            val end=word.optDouble("end")
+            if (lang=="bs" && hasWords && start-previous>=0.24 &&
+                end-start in 0.039..0.041 &&
+                bosnian(value.trim().trimEnd('.',',','!','?','…')).equals("hvala",true)) continue
+            previous=end
+            hasWords=true
+            out.add(value)
+        }
+        if (commit) lastEnd=previous
+        return out
+    }
 
     fun read(json: String, final: Boolean = false): String {
         val events = JSONArray(json)
@@ -57,8 +81,8 @@ class Transcript(private val lang: String, private val punctuation: Boolean, pri
             val e = events.getJSONObject(i)
             when(e.getString("type")) {
                 "commit", "replace" -> {
-                    if (e.getString("type") == "replace") fixed.clear()
-                    fixed.addAll(words(e.optJSONArray("words")))
+                    if (e.getString("type") == "replace") { fixed.clear(); lastEnd=Double.NaN }
+                    fixed.addAll(words(e.optJSONArray("words"),true))
                     partial = emptyList()
                 }
                 "partial" -> partial = words(e.optJSONArray("open")) + words(e.optJSONArray("tail"))

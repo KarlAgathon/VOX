@@ -61,7 +61,14 @@ class MainActivity : ComponentActivity() {
                     }
                     Column(Modifier.padding(horizontal=22.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                         val grant = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed=it }
-                        Heading("Get started")
+                        var permissions by remember { mutableStateOf(false) }
+                        if (allowed && service) {
+                            TextButton(onClick={ permissions=!permissions }) {
+                                Text(if (permissions) "Hide permissions" else "Microphone & accessibility  ·  On")
+                            }
+                        }
+                        if (!allowed || !service || permissions) {
+                        Heading("Permissions")
                         Text(stringResource(R.string.disclosure))
                         Button(onClick={
                             if (allowed) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -69,6 +76,31 @@ class MainActivity : ComponentActivity() {
                         },modifier=Modifier.fillMaxWidth()) { Text(if (allowed) "Microphone allowed" else "Allow microphone") }
                         OutlinedButton(onClick={ startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                             modifier=Modifier.fillMaxWidth()) { Text(if (service) "VOX accessibility is on" else "Enable VOX in Accessibility") }
+                        }
+                        Heading("Language")
+                        when(progress) {
+                            100 -> Text("All three languages available offline")
+                            -1 -> {
+                                Text("Import failed. Check free space and retry.")
+                                Button(onClick={ Packs.install(applicationContext) }) { Text("Retry import") }
+                            }
+                            else -> {
+                                Text("Importing bundled models  •  $progress%")
+                                LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth())
+                            }
+                        }
+                        languages.entries.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { (key,title) ->
+                                    FilterChip(selected=lang==key,onClick={
+                                        lang=key
+                                        prefs.edit().putString("lang",key).apply()
+                                    },label={ Text(title) },modifier=Modifier.weight(1f))
+                                }
+                            }
+                        }
+                        Text("Auto selects one of these three languages after a few seconds. Bosnian uses Latin script.")
+                        Heading("Chat")
                         var quick by remember { mutableStateOf(prefs.getBoolean("quick",false)) }
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Text("Quick chat",Modifier.weight(1f),fontWeight=FontWeight.Bold)
@@ -94,29 +126,6 @@ class MainActivity : ComponentActivity() {
                             Text("With the floating V, each pause inserts another part. Tap V to finish or × to cancel the current part. Closing the keyboard or leaving the field stops recording. Only you send messages.")
                         }
                         Text("Drag V to move it. Hold for languages or Hide.")
-                        Heading("Voice models")
-                        when(progress) {
-                            100 -> Text("Installed  •  TinyASR INT4 + TinyLID + Silero + TinyPar")
-                            -1 -> {
-                                Text("Import failed. Check free space and retry.")
-                                Button(onClick={ Packs.install(applicationContext) }) { Text("Retry import") }
-                            }
-                            else -> {
-                                Text("Importing bundled models  •  $progress%")
-                                LinearProgressIndicator(progress={progress/100f},modifier=Modifier.fillMaxWidth())
-                            }
-                        }
-                        languages.entries.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                pair.forEach { (key,title) ->
-                                    FilterChip(selected=lang==key,onClick={
-                                        lang=key
-                                        prefs.edit().putString("lang",key).apply()
-                                    },label={ Text(title) },modifier=Modifier.weight(1f))
-                                }
-                            }
-                        }
-                        Text("Auto selects one of these three languages after a few seconds. Bosnian uses Latin script.")
                         Toggle("mixed","English & German in Bosnian")
                         Text("Keep original spellings in Bosnian. Choose Bosanski and keep the high-accuracy pass on for the strongest hints.")
                         var showTerms by remember { mutableStateOf(false) }
@@ -133,6 +142,8 @@ class MainActivity : ComponentActivity() {
                             TextButton(onClick={ terms=defaultTerms; prefs.edit().remove("terms").apply() }) { Text("Restore default terms") }
                         }
                         Heading("Floating icon")
+                        Toggle("preview","Show live words while listening")
+                        Text("Red means recording. Grey means finishing. Tap V to stop or × to cancel.")
                         var size by remember { mutableIntStateOf(prefs.getInt("size",44)) }
                         var opacity by remember { mutableIntStateOf(prefs.getInt("opacity",100)) }
                         Box(Modifier.fillMaxWidth().height(68.dp),contentAlignment=Alignment.Center) {
@@ -163,7 +174,11 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        Heading("Offline writing")
+                        var writing by remember { mutableStateOf(false) }
+                        OutlinedButton(onClick={ writing=!writing },modifier=Modifier.fillMaxWidth()) {
+                            Text(if (writing) "Hide writing tools" else "Voice commands & AI editing")
+                        }
+                        if (writing) {
                         Toggle("commands","Voice commands",false)
                         Toggle("longEdit","Allow up to 90 seconds for AI editing",false)
                         Text("Default limit is 20 seconds. Tap V during editing to stop and use the original dictation. A selected draft stays unchanged if skipped.")
@@ -188,13 +203,14 @@ class MainActivity : ComponentActivity() {
                                 if (OfflineEditor.file(this@MainActivity).delete()) OfflineEditor.status.value="Model removed"
                             }) { Text("Remove editor model") }
                         }
+                        }
                         Heading("Optional voice input")
                         Text("If Android blocks the floating microphone, enable VOX • Voice only and select it temporarily. Use Keyboards to switch back.")
                         OutlinedButton(onClick={startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))}) { Text("Manage input methods") }
                         TextButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()}) { Text("Choose keyboard") }
                         Heading("Privacy & diagnostics")
                         Text("Recording starts only on tap. No audio files, network access or telemetry. Copy sends the result to your system clipboard only when you choose it.")
-                        Text("VOX 0.1.4   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
+                        Text("VOX 0.1.5   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
                         Text("Models  ${home.listFiles()?.sumOf { it.length() }?.div(1048576) ?: 0} MiB")
                         Text("Telegram TinyASR  •  Apache 2.0\nSilero VAD  •  MIT",fontSize=13.sp)
                         Spacer(Modifier.height(15.dp))

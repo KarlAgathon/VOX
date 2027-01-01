@@ -20,7 +20,7 @@ class Turn(val update: (String) -> Unit, val done: (String?, String?) -> Unit) {
     @Volatile var cancelled = false
     var segment: ((String)->Unit)? = null
     var selected = ""
-    var language = ""
+    @Volatile var language = ""
     var terms:MixedTerms? = null
     @Volatile var editing: AtomicBoolean? = null
     fun finishNow() { stop = true; editing?.set(true) }
@@ -269,6 +269,7 @@ class Mic : Service() {
                             count=0
                             next=48000
                             language=configured
+                    turn.language=""
                             continue
                         }
                         language = "auto"
@@ -305,6 +306,7 @@ class Mic : Service() {
                     turn.terms=null
                     turn.selected=""
                     language=configured
+                    turn.language=""
                     count=0
                     next=48000
                     text=null

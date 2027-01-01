@@ -1,4 +1,4 @@
-# VOX 0.1.4 · Android debug MVP
+# VOX 0.1.5 · Android debug MVP
 
 On-device dictation companion for ARM64 phones running Android 10 or later. VOX does not change your default keyboard. The normal mode uses an Android accessibility overlay and requires explicit microphone and accessibility consent.
 
@@ -74,3 +74,9 @@ Paragraphs, lists & quotes enables the official TinyPar pack from the same pinne
 Bosnian commands accept an optional OK or Okej prefix. During offline editing tap V to end the session and skip the current rewrite. A 20 second default wait prevents a slow editor from blocking dictation indefinitely. Enable the 90 second option for longer edits. A skipped rewrite uses basic corrections for newly dictated text and leaves a selected draft alone. Only weights are reused for up to a minute between edits. No past prompts or conversation history are passed into the next request.
 
 A new tap on V dismisses an unclaimed Copy option and begins another dictation. The app waits for acknowledgement of asynchronous commits without repeating them. Copy remains an explicit fallback when a write cannot be confirmed.
+
+### 0.1.5 chat update
+
+Tap V to expand a compact status bar. Red indicates recording, grey indicates finishing. Hide live words in Floating icon for a language and status display. Quick chat inserts after the selected pause. Keep listening continues until stopped. VOX never presses Send.
+
+The Bosnian recognizer occasionally emits a 40 ms “Hvala” in silence. VOX ignores this specific timing pattern after a previous word and a gap. It preserves standalone thanks, normally timed words and words with no timing data. Model timings are estimates, so check the draft.
