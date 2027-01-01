@@ -76,6 +76,22 @@ class MainActivity : ComponentActivity() {
                         }
                         Text(if (quick) "Tap V and speak. After a short pause, VOX inserts the text. Only you can send it."
                             else "Tap V to speak and again to insert. Turn on Quick chat to finish automatically after a pause.")
+                        if (quick) {
+                            Text("Pause before inserting")
+                            var pause by remember { mutableIntStateOf(prefs.getInt("pause",22)) }
+                            pauses.entries.chunked(3).forEach { choices ->
+                                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                                    choices.forEach { (frames,title) ->
+                                        FilterChip(selected=pause==frames,onClick={
+                                            pause=frames
+                                            prefs.edit().putInt("pause",frames).apply()
+                                        },label={ Text(title) },modifier=Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                            Toggle("continuous","Keep listening after insert",false)
+                            Text("With the floating V, each pause inserts another part. Tap V to finish or × to cancel the current part. Closing the keyboard or leaving the field stops recording. Only you send messages.")
+                        }
                         Text("Drag V to move it. Hold for languages or Hide.")
                         Heading("Voice models")
                         when(progress) {
@@ -100,6 +116,21 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Text("Auto selects one of these three languages after a few seconds. Bosnian uses Latin script.")
+                        Toggle("mixed","English & German in Bosnian")
+                        Text("Keep original spellings in Bosnian. Choose Bosanski and keep the high-accuracy pass on for the strongest hints.")
+                        var showTerms by remember { mutableStateOf(false) }
+                        TextButton(onClick={ showTerms=!showTerms }) { Text("Personal dictionary") }
+                        if (showTerms) {
+                            var terms by remember { mutableStateOf(prefs.getString("terms",defaultTerms) ?: defaultTerms) }
+                            Text("One phrase per line, or write a correction like skener = scanner. Saved automatically.")
+                            OutlinedTextField(value=terms,onValueChange={
+                                if (it.length<=2000 && it.lines().size<=80) {
+                                    terms=it
+                                    prefs.edit().putString("terms",it).apply()
+                                }
+                            },modifier=Modifier.fillMaxWidth(),minLines=4,maxLines=8)
+                            TextButton(onClick={ terms=defaultTerms; prefs.edit().remove("terms").apply() }) { Text("Restore default terms") }
+                        }
                         Heading("Floating icon")
                         var size by remember { mutableIntStateOf(prefs.getInt("size",44)) }
                         var opacity by remember { mutableIntStateOf(prefs.getInt("opacity",100)) }
@@ -115,8 +146,8 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={prefs.edit().remove("x").remove("y").apply(); toast("Position reset")}) { Text("Reset position") }
                         Heading("Dictation")
                         Toggle("punct","Punctuation")
-                        Toggle("polish","Bosnian spelling fixes",false)
-                        Text("Fixes common forms like “neznam” → “ne znam” and punctuation spacing in Bosnian.")
+                        Toggle("polish","Spelling & grammar rules",false)
+                        Text("Quick corrections for Bosnian, English and German. No extra model needed.")
                         Toggle("refine","High-accuracy final pass")
                         Toggle("buzz","Vibrate on tap")
                         if (!quick) {
@@ -129,13 +160,36 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                        Heading("Offline writing")
+                        Toggle("commands","Voice commands",false)
+                        Text("Say a command followed by your message in one turn, or select a draft and say the command alone. Review before sending.")
+                        Text("BS   Ispravi akademski · Ispravi gramatiku · Skrati tekst\nEN   Rewrite academically · Fix grammar · Shorten text\nDE   Akademisch umformulieren · Grammatik korrigieren · Text kürzen")
+                        Text("For AI editing download one Qwen3 model in your browser, then import the file. Larger models need more memory. Small models can change meaning or language. Normal dictation stays fast.")
+                        val status by OfflineEditor.status.collectAsState()
+                        val working=status.startsWith("Importing")
+                        val picker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                            if (uri!=null) OfflineEditor.install(applicationContext,uri)
+                        }
+                        options.forEach { model ->
+                            OutlinedButton(onClick={
+                                try { startActivity(Intent(Intent.ACTION_VIEW,android.net.Uri.parse(model.url))) }
+                                catch (_:android.content.ActivityNotFoundException) { toast("Open a browser to download the model") }
+                            }, modifier=Modifier.fillMaxWidth()) { Text(model.name) }
+                        }
+                        Button(enabled=!working,onClick={ picker.launch(arrayOf("*/*")) }) { Text("Import GGUF") }
+                        Text(status.ifEmpty { OfflineEditor.installed(this@MainActivity)?.let { "Ready · $it" } ?: "No editor model installed" })
+                        if (!working && OfflineEditor.installed(this@MainActivity)!=null) {
+                            TextButton(onClick={
+                                if (OfflineEditor.file(this@MainActivity).delete()) OfflineEditor.status.value="Model removed"
+                            }) { Text("Remove editor model") }
+                        }
                         Heading("Optional voice input")
                         Text("If Android blocks the floating microphone, enable VOX • Voice only and select it temporarily. Use Keyboards to switch back.")
                         OutlinedButton(onClick={startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))}) { Text("Manage input methods") }
                         TextButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()}) { Text("Choose keyboard") }
                         Heading("Privacy & diagnostics")
                         Text("Recording starts only on tap. No audio files, network access or telemetry. Copy sends the result to your system clipboard only when you choose it.")
-                        Text("VOX 0.1.2   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
+                        Text("VOX 0.1.3   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
                         Text("Models  ${home.listFiles()?.sumOf { it.length() }?.div(1048576) ?: 0} MiB")
                         Text("Telegram TinyASR  •  Apache 2.0\nSilero VAD  •  MIT",fontSize=13.sp)
                         Spacer(Modifier.height(15.dp))

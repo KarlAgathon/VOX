@@ -49,6 +49,7 @@ class CompanionService : AccessibilityService() {
     private var dismissed = false
     private var turn: Turn? = null
     private var original: Selection? = null
+    private var draft: Draft? = null
     private var menu = false
     private var fallback: String? = null
     private var preview = ""
@@ -104,15 +105,20 @@ class CompanionService : AccessibilityService() {
             params.y = prefs.getInt("y",(bounds.top-dp(104)).coerceAtLeast(0))
             render()
         } else if (turn != null && original != node.snapshot()) {
-            cancel()
-            render()
-            toast("Field changed. Dictation stopped.")
+            val current=node.snapshot()
+            if (draft?.accept(current)==true) original=current
+            else {
+                cancel()
+                render()
+                toast("Field changed. Dictation stopped.")
+            }
         } else if (panel.isAttachedToWindow) clamp()
     }
 
     private fun cancel() {
         turn?.cancel()
         turn = null
+        draft = null
         original = null
         preview = ""
     }
@@ -190,7 +196,7 @@ class CompanionService : AccessibilityService() {
                 chip("Hide") { dismissed=true; hide() }
             }
             turn != null -> {
-                label = chip(preview.ifBlank { "Listening…" })
+                label = chip(preview.ifBlank { if (draft!=null) "Listening • Tap V to stop" else "Listening…" })
                 chip("×") { cancel(); render() }
             }
         }
@@ -252,19 +258,41 @@ class CompanionService : AccessibilityService() {
         original = before
         val session = Turn({ words ->
             preview=words.takeLast(90)
-            label.text=preview.ifBlank { "Listening…" }
+            label.text=preview.ifBlank { if (draft!=null) "Listening • Tap V to stop" else "Listening…" }
         }) { words,error ->
             sync()
             if (turn == null || node != target) return@Turn
+            val current=original ?: return@Turn
+            val continuous=draft!=null
+            val waiting=draft?.pending!=null
             turn=null
+            draft=null
             original=null
             preview=""
             when {
                 error!=null -> toast(error)
-                words.isNullOrBlank() -> toast("No speech detected")
-                !insert(node,before,words) -> fallback=words
+                words.isNullOrBlank() -> if (!continuous) toast("No speech detected")
+                waiting || !insert(node,current,words) -> fallback=words
             }
             render()
+        }
+        if (prefs.getBoolean("commands",false)) session.selected=before.selectedText()
+        if (prefs.getBoolean("quick",false) && prefs.getBoolean("continuous",false)) {
+            val state=Draft(before)
+            draft=state
+            session.segment=part@{ words ->
+                sync()
+                if (turn!==session || node!=target) return@part
+                val current=original ?: return@part
+                if (state.pending!=null || current.insert(words)==null || !insert(node,current,words)) {
+                    cancel()
+                    fallback=words
+                    render()
+                    return@part
+                }
+                state.expect(words)
+                refresh()
+            }
         }
         turn=session
         render()
@@ -292,6 +320,7 @@ class CompanionService : AccessibilityService() {
                     if (ticket == generation && target == node && !menu && !locked() &&
                         node.refresh() && node.isFocused && !node.protectedField() &&
                         node.snapshot() == before && edit?.first != before.text) {
+                        if (draft!=null) cancel()
                         fallback = words
                         render()
                     }

@@ -12,8 +12,8 @@ android {
         applicationId 'dev.vox'
         minSdk 29
         targetSdk 35
-        versionCode 3
-        versionName '0.1.2'
+        versionCode 4
+        versionName '0.1.3'
         ndk { abiFilters 'arm64-v8a' }
     }
     buildFeatures { compose true }
@@ -36,7 +36,7 @@ tasks.register('checkRuntimeFiles') {
                 throw new GradleException('Run python3 scripts/fetch.py before building')
             }
         }
-        if (!file('src/main/jniLibs/arm64-v8a/libvox.so').exists()) {
+        if (['vox','editor'].any { !file('src/main/jniLibs/arm64-v8a/lib'+it+'.so').exists() }) {
             throw new GradleException('Run scripts/native.sh before building')
         }
     }

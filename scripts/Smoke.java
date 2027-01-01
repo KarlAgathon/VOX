@@ -27,11 +27,11 @@ class Smoke {
             if (detector == 0) throw new AssertionError("Silero load failed");
             float[] silence = new float[512];
             for (int i=0;i<60;i++)
-                if (asr.pause(detector,silence)) throw new AssertionError("Stopped before speech");
+                if (asr.pause(detector,silence,15)) throw new AssertionError("Stopped before speech");
             int stop=-1;
             for (int i=0;i<pcm.length+32000;i+=512) {
                 float[] frame = i>=pcm.length ? silence : java.util.Arrays.copyOfRange(pcm,i,i+512);
-                if (asr.pause(detector,frame)) { stop=i+512; break; }
+                if (asr.pause(detector,frame,15)) { stop=i+512; break; }
             }
             asr.freeDetector(detector);
             if (stop<0) throw new AssertionError("Missed end of speech");
@@ -40,6 +40,7 @@ class Smoke {
             String initial = asr.detect(lid, Files.readAllBytes(Path.of(vad)),pcm,Math.min(pcm.length,48000));
             System.out.println(lang+" AUTO="+detected+" first3s="+initial);
             long h = asr.open(parts[1]+".tzf",vad,lang,true);
+            if (lang.equals("bs")) asr.hint(h,"editor scanner OK good Guten Tag");
             StringBuilder events = new StringBuilder();
             for(int i=0;i<pcm.length;i+=1600) {
                 float[] chunk = java.util.Arrays.copyOfRange(pcm,i,i+1600);
@@ -47,6 +48,9 @@ class Smoke {
             }
             events.append(new String(asr.feed(h,null,0),StandardCharsets.UTF_8));
             asr.close(h);
+            long warm = asr.open(parts[1]+".tzf",vad,lang,true);
+            asr.close(warm);
+            asr.trim();
             String log = events.toString();
             var matcher = java.util.regex.Pattern.compile("\"commit\",\"words\":\\[(.*?)\\]").matcher(log);
             while (matcher.find()) System.out.println(matcher.group(1).replaceAll("[{]\"text\":\"(.*?)\",[^}]*}[,]?", "$1 "));

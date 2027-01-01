@@ -53,4 +53,60 @@ class VoxTest {
         assertEquals("Neznam.",Transcript("bs",true).read(json,true))
         assertEquals("Незнам.",Transcript("de",true,true).read(json,true))
     }
+    @Test fun spokenCommands() {
+        assertEquals(Request("bs","academic","Ovo je test."),request("Bosanski, ispravi akademski. Ovo je test.","bs"))
+        assertEquals(Request("bs","grammar","Tekst"),request("Tekst, ispravi gramatiku.","bs"))
+        assertEquals(Request("en","short","Hello there."),request("Shorten text, Hello there.","en"))
+        assertEquals(Request("de","academic",""),request("Akademisch umformulieren.","de"))
+        assertNull(request("Nemoj ispravi akademski pisati u tekstu.","bs"))
+        assertNull(request("Fix grammar.","bs"))
+    }
+    @Test fun corrections() {
+        assertEquals("Ja bih volio da mi bismo",proofread("Ja bi volio da mi bi smo","bs"))
+        assertEquals("I don't think so!",proofread("i dont think so !","en"))
+        assertEquals("Ich hoffe, dass du kommst.",proofread("Ich hoffe das du kommst.","de"))
+        assertEquals("teh.io @teh",proofread("teh.io @teh","en"))
+    }
+    @Test fun validate() {
+        val r=Request("bs","academic","Danas je 25.")
+        assertNull(validateEdit(r,"Danas je 26."))
+        assertNull(validateEdit(r,"<think>Danas je 25."))
+        assertEquals("Danas je 25.",validateEdit(r,"Данас је 25."))
+    }
+    @Test fun selectedDraft() {
+        assertEquals("dan",Selection("Dobar dan",9,6).selectedText())
+        assertEquals("",Selection("Dobar dan",-1,-1).selectedText())
+        assertEquals("",Selection("Dobar dan",0,0).selectedText())
+    }
+    @Test fun mixedBosnian() {
+        val terms=MixedTerms(defaultTerms)
+        assertEquals("Koristim editor i scanner, OK, good. Guten Tag!",
+            terms.restore("Koristim editor i skener, okej, gud. Guten tak!"))
+        assertEquals("skener.ba i skenerima",terms.restore("skener.ba i skenerima"))
+        assertTrue(terms.hints.contains("scanner"))
+        assertFalse(terms.retained("Otvori editor","Otvori uređivač"))
+        assertEquals("Nova riječ",MixedTerms("nova rijec = nova riječ").restore("Nova rijec"))
+    }
+    @Test fun continuousDraft() {
+        val empty=Selection("",0,0)
+        val d=Draft(empty)
+        d.expect("Prvo.")
+        assertTrue(d.accept(empty))
+        assertTrue(d.accept(Selection("Prvo.",5,5)))
+        assertNull(d.pending)
+        d.expect("Drugo.")
+        assertEquals("Prvo. Drugo.",d.pending?.text)
+        assertTrue(d.accept(Selection("Prvo. Drugo.",12,12)))
+        assertTrue(d.accept(empty))
+        d.expect("Treće")
+        assertTrue(d.accept(Selection("Treće",5,5)))
+        assertFalse(d.accept(Selection("Treće!",6,6)))
+        assertFalse(d.accept(Selection("Treće",0,0)))
+    }
+    @Test fun draftRejectsUnrelatedChanges() {
+        val d=Draft(Selection("tekst",5,5))
+        assertFalse(d.accept(Selection("",0,0)))
+        d.expect("test")
+        assertFalse(d.accept(Selection("drugi tekst",11,11)))
+    }
 }

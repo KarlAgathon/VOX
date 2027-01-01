@@ -10,7 +10,7 @@ grep -E '^(package:|native-code|uses-permission|sdkVersion|targetSdk)' build/bad
 if grep -q 'android.permission.INTERNET' build/badging.txt; then exit 1; fi
 if [[ "$apk" == *release*.apk ]]; then
     if grep -q application-debuggable build/badging.txt; then exit 1; fi
-    grep -q "versionName='0.1.2'" build/badging.txt
+    grep -q "versionName='0.1.3'" build/badging.txt
 fi
 python3 - "$apk" <<'PY'
 import hashlib, sys, zipfile, subprocess
@@ -22,6 +22,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
         print("Verified",name)
     libs = [f for f in apk.namelist() if f.endswith(".so")]
     assert "lib/arm64-v8a/libvox.so" in libs
+    assert "lib/arm64-v8a/libeditor.so" in libs
     for lib in libs:
         assert lib.startswith("lib/arm64-v8a/")
         file = apk.extract(lib,"build/verify")

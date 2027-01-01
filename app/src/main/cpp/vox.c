@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <stdlib.h>
+#include <pthread.h>
 #include <string.h>
 #include "tinyasr.h"
 #include "tinylid.h"
@@ -7,19 +8,45 @@
 typedef struct {
     tinyasr_models *model;
     tinyasr_session *session;
+    char *path;
 } Stream;
+
+// Cache weights only. Each turn always gets a new decoder and audio state.
+static pthread_mutex_t cache_lock = PTHREAD_MUTEX_INITIALIZER;
+static Stream *idle;
+static Stream *take_idle(void) {
+    pthread_mutex_lock(&cache_lock);
+    Stream *s = idle;
+    idle = NULL;
+    pthread_mutex_unlock(&cache_lock);
+    return s;
+}
+static void discard(Stream *s) {
+    if (!s) return;
+    if (s->model) tinyasr_free(s->model);
+    free(s->path);
+    free(s);
+}
+JNIEXPORT void JNICALL Java_dev_vox_Native_trim(JNIEnv *e, jobject self) {
+    discard(take_idle());
+}
 
 JNIEXPORT jlong JNICALL Java_dev_vox_Native_open(JNIEnv *e, jobject self,
     jstring path, jstring vad, jstring language, jboolean refine) {
     const char *p = (*e)->GetStringUTFChars(e,path,NULL);
     const char *v = (*e)->GetStringUTFChars(e,vad,NULL);
     const char *l = (*e)->GetStringUTFChars(e,language,NULL);
-    Stream *s = calloc(1,sizeof(Stream));
+    Stream *s = take_idle();
+    if (s && (!p || strcmp(s->path,p))) { discard(s); s=NULL; }
+    if (!s) s=calloc(1,sizeof(Stream));
     char err[512] = "Native initialization failed";
     if (s && p && v && l) {
-        s->model = tinyasr_load_file(p,v,err,sizeof(err));
+        if (!s->model) {
+            s->path = strdup(p);
+            if (s->path) s->model = tinyasr_load_file(p,v,err,sizeof(err));
+            if (s->model) tinyasr_set_threads(s->model,3);
+        }
         if (s->model) {
-            tinyasr_set_threads(s->model,3);
             s->session = tinyasr_session_new(s->model,l,NULL,refine ? 4 : 1,!refine,err,sizeof(err));
         }
     }
@@ -27,8 +54,7 @@ JNIEXPORT jlong JNICALL Java_dev_vox_Native_open(JNIEnv *e, jobject self,
     if (v) (*e)->ReleaseStringUTFChars(e,vad,v);
     if (l) (*e)->ReleaseStringUTFChars(e,language,l);
     if (!s || !s->session) {
-        if (s) tinyasr_free(s->model);
-        free(s);
+        discard(s);
         if (!(*e)->ExceptionCheck(e))
             (*e)->ThrowNew(e,(*e)->FindClass(e,"java/lang/IllegalStateException"),err);
         return 0;
@@ -57,8 +83,12 @@ JNIEXPORT jbyteArray JNICALL Java_dev_vox_Native_feed(JNIEnv *e, jobject self,
 JNIEXPORT void JNICALL Java_dev_vox_Native_close(JNIEnv *e, jobject self,jlong handle) {
     Stream *s = (Stream *)(intptr_t)handle;
     tinyasr_session_free(s->session);
-    tinyasr_free(s->model);
-    free(s);
+    s->session=NULL;
+    pthread_mutex_lock(&cache_lock);
+    Stream *old=idle;
+    idle=s;
+    pthread_mutex_unlock(&cache_lock);
+    discard(old);
 }
 
 JNIEXPORT jstring JNICALL Java_dev_vox_Native_detect(JNIEnv *e,jobject self,
@@ -86,7 +116,7 @@ JNIEXPORT jstring JNICALL Java_dev_vox_Native_detect(JNIEnv *e,jobject self,
 }
 
 extern void *vox_detector(const uint8_t *, size_t);
-extern _Bool vox_pause(void *, const float *);
+extern _Bool vox_pause(void *, const float *, int);
 extern void vox_free_detector(void *);
 
 JNIEXPORT jlong JNICALL Java_dev_vox_Native_detector(JNIEnv *e, jobject self, jbyteArray model) {
@@ -97,13 +127,21 @@ JNIEXPORT jlong JNICALL Java_dev_vox_Native_detector(JNIEnv *e, jobject self, jb
     return (jlong)(intptr_t)d;
 }
 
-JNIEXPORT jboolean JNICALL Java_dev_vox_Native_pause(JNIEnv *e, jobject self, jlong d, jfloatArray pcm) {
+JNIEXPORT jboolean JNICALL Java_dev_vox_Native_pause(JNIEnv *e, jobject self, jlong d, jfloatArray pcm, jint frames) {
     if (!d || (*e)->GetArrayLength(e,pcm)!=512) return JNI_FALSE;
     float samples[512];
     (*e)->GetFloatArrayRegion(e,pcm,0,512,samples);
-    return vox_pause((void *)(intptr_t)d,samples);
+    return vox_pause((void *)(intptr_t)d,samples,frames);
 }
 
 JNIEXPORT void JNICALL Java_dev_vox_Native_freeDetector(JNIEnv *e, jobject self, jlong d) {
     vox_free_detector((void *)(intptr_t)d);
+}
+
+JNIEXPORT void JNICALL Java_dev_vox_Native_hint(JNIEnv *e, jobject self, jlong handle, jstring terms) {
+    Stream *s = (Stream *)(intptr_t)handle;
+    const char *text = (*e)->GetStringUTFChars(e,terms,NULL);
+    if (!text) return;
+    tinyasr_session_set_context(s->session,text,NULL,NULL,1.5f);
+    (*e)->ReleaseStringUTFChars(e,terms,text);
 }

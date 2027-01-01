@@ -25,11 +25,14 @@ fun bosnian(text: String) = buildString {
 }
 
 data class Selection(val text: String, val start: Int, val end: Int) {
+    fun selectedText():String =
+        if (start in 0..text.length && end in 0..text.length) text.substring(minOf(start,end),maxOf(start,end)) else ""
+
     fun addition(words: String): String? {
         if (start !in 0..text.length || end !in 0..text.length || words.isBlank()) return null
         val left = minOf(start,end)
         val right = maxOf(start,end)
-        val prefix = if (text.getOrNull(left-1)?.isLetterOrDigit()==true && words.first().isLetterOrDigit()) " " else ""
+        val prefix = if (text.getOrNull(left-1)?.let { it.isLetterOrDigit() || it in ".,!?;:…" }==true && words.first().isLetterOrDigit()) " " else ""
         val suffix = if (text.getOrNull(right)?.isLetterOrDigit()==true && !words.last().isWhitespace()) " " else ""
         return prefix + words + suffix
     }

@@ -1,4 +1,4 @@
-# VOX 0.1.2 · Android debug MVP
+# VOX 0.1.3 · Android debug MVP
 
 On-device dictation companion for ARM64 phones running Android 10 or later. VOX does not change your default keyboard. The normal mode uses an Android accessibility overlay and requires explicit microphone and accessibility consent.
 
@@ -43,7 +43,7 @@ The output is `app/build/outputs/apk/debug/app-debug.apk`. The workflow under .g
 - Modern Android may reject a microphone foreground service or silence background input. The voice-only IME is also subject to platform policy. Recording is bounded by an in-memory queue, with failure on excessive recognition backlog. AUTO gives up after about 12 seconds without detected speech. The optional 3–10 second timer uses a fixed energy threshold. Quick chat uses Silero and takes precedence. Disabling high accuracy selects greedy low-CPU processing. TinyASR still finalizes the stream.
 - See TESTING.md for verified results and outstanding device tests.
 
-## 0.1.2 release candidate
+## 0.1.3 release candidate
 
 Run `./gradlew testReleaseUnitTest lintRelease assembleRelease` after the native build. For offline signing, set VOX_KEY_DIR to the protected directory containing vox.p12 (alias vox) and the password file named password. Run `scripts/sign.sh` to sign and verify. Keep the private key and password out of Git, APKs, logs and Actions artifacts. Back up the key securely to preserve future update compatibility.
 
@@ -53,4 +53,14 @@ The release variant disables debugging. The launcher disclosure explains why And
 
 Enable Quick chat under Get started. Tap V once and speak. After Silero detects speech followed by about 0.7 seconds of quiet, VOX finishes recognition and inserts the result once. Only the user sends it. Long pauses can end a message early. Tap V again to finish manually in noise. For short messages choose a language directly to skip language detection. High-accuracy final pass can be turned off to reduce computation.
 
-Bosnian spelling fixes is optional and applies a small list of word corrections and punctuation spacing to the final Bosnian transcript. It cannot rewrite text in an academic style. Neither option requires internet access.
+Automatic corrections and the generative editor are opt-in. See the 0.1.3 notes below.
+
+## VOX 0.1.3
+
+Quick chat offers pauses from 0.48 to 5 seconds. Enable Keep listening after insert for the floating V to commit each phrase and continue recording. The same microphone stays active until stopped. Sending a message is always manual. Clearing a VOX draft is supported when the editor stays focused and the keyboard remains visible. Changing focus, editing the text, locking or closing the keyboard stops the session. A later cancellation leaves previously inserted phrases in place. The optional VOX keyboard remains single-turn. The recognizer keeps one set of model weights warm and starts a fresh session per phrase.
+
+Bosnian uses a personal vocabulary by default. It hints to the TinyASR final pass and restores exact phrases after recognition. Use one term or alias = spelling per line. This helps known mixed-language words, with no guarantee for arbitrary code switching. Set Bosanski explicitly for mixed messages.
+
+Spelling & grammar rules works without extra downloads. Voice commands supports a prefix or suffix, or a command by itself with a selection. Use Ispravi akademski, Ispravi gramatiku or Skrati tekst in Bosnian. English and German commands are listed in the app. A command in a separate phrase after a pause needs a selection.
+
+For generative editing, download one supported Qwen3 GGUF via an external browser and import it through the system picker. VOX checks its SHA-256 before replacing the local model. See OfflineEditor.kt for pinned Hugging Face revisions, sizes and checksums, including Qwen 1.7B Q8, 4B Q4 and Unsloth 0.6B Q4. Model licenses are Apache 2.0. The optional editor uses [llama.cpp](https://github.com/ggml-org/llama.cpp/tree/a7a98e0fffed794396b3fbad4dcdbbc184963645) under MIT. scripts/editor.sh pins the source archive. No model is downloaded by the app. Editing is experimental, limited to short passages and may time out, change meaning or require significant memory. Always review before sending. The automatic rule set is limited and cannot perform academic rewriting on its own.

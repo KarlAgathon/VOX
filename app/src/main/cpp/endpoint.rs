@@ -19,7 +19,7 @@ pub unsafe extern "C" fn vox_detector(bytes: *const u8, len: usize) -> *mut std:
 }
 
 #[unsafe(no_mangle)]
-pub unsafe extern "C" fn vox_pause(ptr: *mut std::ffi::c_void, pcm: *const f32) -> bool {
+pub unsafe extern "C" fn vox_pause(ptr: *mut std::ffi::c_void, pcm: *const f32, frames: i32) -> bool {
     let d = unsafe { &mut *ptr.cast::<Detector>() };
     let p = d.model.chunk(&mut d.state, unsafe { std::slice::from_raw_parts(pcm, 512) });
     // Require 96 ms of speech. Hysteresis keeps softer trailing sounds.
@@ -31,7 +31,12 @@ pub unsafe extern "C" fn vox_pause(ptr: *mut std::ffi::c_void, pcm: *const f32) 
     } else {
         d.quiet += 1;
     }
-    d.quiet >= 22 // 704 ms after voice
+    if d.quiet >= frames.clamp(15, 157) as usize {
+        d.voiced = 0;
+        d.quiet = 0;
+        return true;
+    }
+    false
 }
 
 #[unsafe(no_mangle)]
