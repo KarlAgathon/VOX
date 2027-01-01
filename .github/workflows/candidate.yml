@@ -1,7 +1,7 @@
 name: VOX release checks
 on:
   push:
-    branches: [release/vox-0.1.1]
+    branches: [release/vox-0.1.2]
 permissions:
   contents: read
 jobs:

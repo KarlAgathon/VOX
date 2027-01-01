@@ -1,4 +1,4 @@
-# VOX 0.1.1 · Android debug MVP
+# VOX 0.1.2 · Android debug MVP
 
 On-device dictation companion for ARM64 phones running Android 10 or later. VOX does not change your default keyboard. The normal mode uses an Android accessibility overlay and requires explicit microphone and accessibility consent.
 
@@ -40,11 +40,17 @@ The output is `app/build/outputs/apk/debug/app-debug.apk`. The workflow under .g
 
 - Android does not expose a universal third-party FLAG_SECURE test to an accessibility service. VOX respects platform visibility and redaction, excludes password and Android 14+ accessibility-sensitive nodes, marks the overlay secure and uses no screen capture. Protection of every custom secure field cannot be guaranteed.
 - Accessibility text replacement is a checked read followed by a write. Android provides no atomic compare-and-set. Editors may reject changes, alter formatting or fail to restore a cursor. Unsupported fields may offer Copy or expose no editable node. The optional IME uses InputConnection instead.
-- Modern Android may reject a microphone foreground service or silence background input. The voice-only IME is also subject to platform policy. Recording is bounded by an in-memory queue, with failure on excessive recognition backlog. AUTO gives up after about 12 seconds without detected speech. Silence timing uses a fixed energy threshold. Disabling high accuracy selects greedy low-CPU processing. TinyASR still finalizes the stream.
+- Modern Android may reject a microphone foreground service or silence background input. The voice-only IME is also subject to platform policy. Recording is bounded by an in-memory queue, with failure on excessive recognition backlog. AUTO gives up after about 12 seconds without detected speech. The optional 3–10 second timer uses a fixed energy threshold. Quick chat uses Silero and takes precedence. Disabling high accuracy selects greedy low-CPU processing. TinyASR still finalizes the stream.
 - See TESTING.md for verified results and outstanding device tests.
 
-## 0.1.1 release candidate
+## 0.1.2 release candidate
 
 Run `./gradlew testReleaseUnitTest lintRelease assembleRelease` after the native build. For offline signing, set VOX_KEY_DIR to the protected directory containing vox.p12 (alias vox) and the password file named password. Run `scripts/sign.sh` to sign and verify. Keep the private key and password out of Git, APKs, logs and Actions artifacts. Back up the key securely to preserve future update compatibility.
 
-The release variant disables debugging. The launcher disclosure explains why Android accessibility is required. VOX requests keyboard/window and focus notifications, without view IDs or callbacks for typed text or selection changes. It still needs access to focused editable nodes to preserve text when inserting. Audio capture requires microphone and foreground service permissions. The icon uses standard system haptic feedback without a separate vibration permission. No internet, SMS, contacts, storage or system overlay permission is requested. Android can still block a sideloaded accessibility service. Respect device protections and seek a Play Protect review if it is flagged.
+The release variant disables debugging. The launcher disclosure explains why Android accessibility is required. VOX requests keyboard/window and focus notifications, without view IDs. Android 13+ also supplies an accessibility input connection for direct edits alongside the active keyboard. It still needs access to focused editable nodes to preserve text when inserting. Audio capture requires microphone and foreground service permissions. The icon uses standard system haptic feedback without a separate vibration permission. No internet, SMS, contacts, storage or system overlay permission is requested. Android can still block a sideloaded accessibility service. Respect device protections and seek a Play Protect review if it is flagged.
+
+### Quick chat
+
+Enable Quick chat under Get started. Tap V once and speak. After Silero detects speech followed by about 0.7 seconds of quiet, VOX finishes recognition and inserts the result once. Only the user sends it. Long pauses can end a message early. Tap V again to finish manually in noise. For short messages choose a language directly to skip language detection. High-accuracy final pass can be turned off to reduce computation.
+
+Bosnian spelling fixes is optional and applies a small list of word corrections and punctuation spacing to the final Bosnian transcript. It cannot rewrite text in an academic style. Neither option requires internet access.

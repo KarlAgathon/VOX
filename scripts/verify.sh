@@ -10,7 +10,7 @@ grep -E '^(package:|native-code|uses-permission|sdkVersion|targetSdk)' build/bad
 if grep -q 'android.permission.INTERNET' build/badging.txt; then exit 1; fi
 if [[ "$apk" == *release*.apk ]]; then
     if grep -q application-debuggable build/badging.txt; then exit 1; fi
-    grep -q "versionName='0.1.1'" build/badging.txt
+    grep -q "versionName='0.1.2'" build/badging.txt
 fi
 python3 - "$apk" <<'PY'
 import hashlib, sys, zipfile, subprocess

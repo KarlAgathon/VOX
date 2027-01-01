@@ -102,7 +102,10 @@ class Mic : Service() {
         val rate = 16000
         val mono = AudioFormat.CHANNEL_IN_MONO
         val format = AudioFormat.ENCODING_PCM_FLOAT
-        val timeout = prefs.getInt("timeout",0)
+        val quick = prefs.getBoolean("quick",false)
+        val timeout = if (quick) 0 else prefs.getInt("timeout",0)
+        val native = Native()
+        var detector = 0L
         var quiet = 0
         var zeros = 0
         val record = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION,rate,mono,format,
@@ -110,11 +113,15 @@ class Mic : Service() {
         try {
             record.startRecording()
             if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) throw SecurityException()
+            if (quick) {
+                detector = native.detector(File(home,vad).readBytes())
+                check(detector != 0L)
+            }
             while (!turn.stop) {
                 if (locked()) { throw SecurityException() }
                 if (checkSelfPermission(RECORD_AUDIO)!=android.content.pm.PackageManager.PERMISSION_GRANTED || record.activeRecordingConfiguration?.isClientSilenced == true)
                     throw SecurityException()
-                val block = FloatArray(1600)
+                val block = FloatArray(if (quick) 512 else 1600)
                 val n = record.read(block,0,block.size,AudioRecord.READ_BLOCKING)
                 if (n <= 0) throw SecurityException()
                 val power = block.sumOf { (it*it).toDouble() } / n
@@ -122,15 +129,17 @@ class Mic : Service() {
                 if (zeros >= rate*3) throw SecurityException()
                 quiet = if (power < 0.00005) quiet+n else 0
                 check(queue.offer(if (n==block.size) block else block.copyOf(n)))
+                if (quick && native.pause(detector,block)) turn.stop = true
                 if (timeout > 0 && quiet >= rate*timeout) turn.stop = true
             }
         } finally {
             record.release()
+            if (detector != 0L) native.freeDetector(detector)
         }
     }
 
     private fun recognize(turn: Turn): String {
-        val queue = ArrayBlockingQueue<FloatArray>(200)
+        val queue = ArrayBlockingQueue<FloatArray>(if (prefs.getBoolean("quick",false)) 625 else 200)
         val end = FloatArray(0)
         var failure: Exception? = null
         val native = Native()
@@ -178,7 +187,7 @@ class Mic : Service() {
                 }
                 if (stream == 0L) {
                     stream = native.open(File(home,packs.getValue(language)).path,vadFile.path,language,refine)
-                    text = Transcript(language,punctuation)
+                    text = Transcript(language,punctuation,prefs.getBoolean("polish",false))
                 }
                 if (n > 0) {
                     val events = native.feed(stream,samples,n).decodeToString()

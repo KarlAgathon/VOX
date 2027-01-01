@@ -69,7 +69,14 @@ class MainActivity : ComponentActivity() {
                         },modifier=Modifier.fillMaxWidth()) { Text(if (allowed) "Microphone allowed" else "Allow microphone") }
                         OutlinedButton(onClick={ startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                             modifier=Modifier.fillMaxWidth()) { Text(if (service) "VOX accessibility is on" else "Enable VOX in Accessibility") }
-                        Text("Open a text field with your usual keyboard. Tap the V to start and again to insert. Drag to move it. Hold for languages or Hide.")
+                        var quick by remember { mutableStateOf(prefs.getBoolean("quick",false)) }
+                        Row(verticalAlignment=Alignment.CenterVertically) {
+                            Text("Quick chat",Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                            Switch(checked=quick,onCheckedChange={ quick=it; prefs.edit().putBoolean("quick",it).apply() })
+                        }
+                        Text(if (quick) "Tap V and speak. After a short pause, VOX inserts the text. Only you can send it."
+                            else "Tap V to speak and again to insert. Turn on Quick chat to finish automatically after a pause.")
+                        Text("Drag V to move it. Hold for languages or Hide.")
                         Heading("Voice models")
                         when(progress) {
                             100 -> Text("Installed  •  TinyASR INT4 + TinyLID + Silero")
@@ -108,14 +115,18 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={prefs.edit().remove("x").remove("y").apply(); toast("Position reset")}) { Text("Reset position") }
                         Heading("Dictation")
                         Toggle("punct","Punctuation")
+                        Toggle("polish","Bosnian spelling fixes",false)
+                        Text("Fixes common forms like “neznam” → “ne znam” and punctuation spacing in Bosnian.")
                         Toggle("refine","High-accuracy final pass")
                         Toggle("buzz","Vibrate on tap")
-                        Text("Stop after silence")
-                        var seconds by remember { mutableIntStateOf(prefs.getInt("timeout",0)) }
-                        Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            listOf(0,3,5,10).forEach { s ->
-                                FilterChip(selected=seconds==s,onClick={seconds=s;prefs.edit().putInt("timeout",s).apply()},
-                                    label={ Text(if (s==0) "Off" else "$s s") })
+                        if (!quick) {
+                            Text("Stop after silence")
+                            var seconds by remember { mutableIntStateOf(prefs.getInt("timeout",0)) }
+                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                listOf(0,3,5,10).forEach { s ->
+                                    FilterChip(selected=seconds==s,onClick={seconds=s;prefs.edit().putInt("timeout",s).apply()},
+                                        label={ Text(if (s==0) "Off" else "$s s") })
+                                }
                             }
                         }
                         Heading("Optional voice input")
@@ -124,7 +135,7 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()}) { Text("Choose keyboard") }
                         Heading("Privacy & diagnostics")
                         Text("Recording starts only on tap. No audio files, network access or telemetry. Copy sends the result to your system clipboard only when you choose it.")
-                        Text("VOX 0.1.1   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
+                        Text("VOX 0.1.2   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
                         Text("Models  ${home.listFiles()?.sumOf { it.length() }?.div(1048576) ?: 0} MiB")
                         Text("Telegram TinyASR  •  Apache 2.0\nSilero VAD  •  MIT",fontSize=13.sp)
                         Spacer(Modifier.height(15.dp))
@@ -134,8 +145,8 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    @Composable private fun Toggle(key:String,title:String) {
-        var checked by remember { mutableStateOf(prefs.getBoolean(key,true)) }
+    @Composable private fun Toggle(key:String,title:String,default:Boolean=true) {
+        var checked by remember { mutableStateOf(prefs.getBoolean(key,default)) }
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text(title,Modifier.weight(1f))
             Switch(checked=checked,onCheckedChange={ checked=it; prefs.edit().putBoolean(key,it).apply() })

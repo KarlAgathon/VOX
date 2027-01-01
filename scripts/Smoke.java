@@ -23,6 +23,19 @@ class Smoke {
             String lang = parts[0];
             float[] pcm = new float[(int)Files.size(Path.of(lang+".raw"))/4];
             ByteBuffer.wrap(Files.readAllBytes(Path.of(lang+".raw"))).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(pcm);
+            long detector = asr.detector(Files.readAllBytes(Path.of(vad)));
+            if (detector == 0) throw new AssertionError("Silero load failed");
+            float[] silence = new float[512];
+            for (int i=0;i<60;i++)
+                if (asr.pause(detector,silence)) throw new AssertionError("Stopped before speech");
+            int stop=-1;
+            for (int i=0;i<pcm.length+32000;i+=512) {
+                float[] frame = i>=pcm.length ? silence : java.util.Arrays.copyOfRange(pcm,i,i+512);
+                if (asr.pause(detector,frame)) { stop=i+512; break; }
+            }
+            asr.freeDetector(detector);
+            if (stop<0) throw new AssertionError("Missed end of speech");
+            System.out.println(lang+" Quick chat endpoint "+stop/16+" ms, recording "+pcm.length/16+" ms");
             String detected = asr.detect(lid, Files.readAllBytes(Path.of(vad)),pcm,pcm.length);
             String initial = asr.detect(lid, Files.readAllBytes(Path.of(vad)),pcm,Math.min(pcm.length,48000));
             System.out.println(lang+" AUTO="+detected+" first3s="+initial);

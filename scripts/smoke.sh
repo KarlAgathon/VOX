@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-cargo build --manifest-path build/tinyasr/Cargo.toml --release --features c-api
+bash scripts/endpoint.sh
 mkdir -p build/smoke
 gcc -shared -fPIC -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -Ibuild/tinyasr/include \
-  app/src/main/cpp/vox.c build/tinyasr/target/release/libtinyasr.a -lm -ldl -lpthread -o build/smoke/libvox.so
+  app/src/main/cpp/vox.c build/endpoint/target/release/libvox_endpoint.a -lm -ldl -lpthread -o build/smoke/libvox.so
 javac -d build/smoke app/src/main/java/dev/vox/Native.java app/src/main/java/dev/vox/PackImport.java scripts/Smoke.java
 cd build/smoke
 sample() {

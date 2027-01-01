@@ -84,3 +84,26 @@ JNIEXPORT jstring JNICALL Java_dev_vox_Native_detect(JNIEnv *e,jobject self,
     tinylid_free(lid);
     return ok < 0 ? NULL : (*e)->NewStringUTF(e,lang);
 }
+
+extern void *vox_detector(const uint8_t *, size_t);
+extern _Bool vox_pause(void *, const float *);
+extern void vox_free_detector(void *);
+
+JNIEXPORT jlong JNICALL Java_dev_vox_Native_detector(JNIEnv *e, jobject self, jbyteArray model) {
+    jbyte *bytes = (*e)->GetByteArrayElements(e,model,NULL);
+    if (!bytes) return 0;
+    void *d = vox_detector((uint8_t *)bytes,(*e)->GetArrayLength(e,model));
+    (*e)->ReleaseByteArrayElements(e,model,bytes,JNI_ABORT);
+    return (jlong)(intptr_t)d;
+}
+
+JNIEXPORT jboolean JNICALL Java_dev_vox_Native_pause(JNIEnv *e, jobject self, jlong d, jfloatArray pcm) {
+    if (!d || (*e)->GetArrayLength(e,pcm)!=512) return JNI_FALSE;
+    float samples[512];
+    (*e)->GetFloatArrayRegion(e,pcm,0,512,samples);
+    return vox_pause((void *)(intptr_t)d,samples);
+}
+
+JNIEXPORT void JNICALL Java_dev_vox_Native_freeDetector(JNIEnv *e, jobject self, jlong d) {
+    vox_free_detector((void *)(intptr_t)d);
+}

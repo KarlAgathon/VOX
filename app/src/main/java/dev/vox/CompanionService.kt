@@ -45,6 +45,7 @@ class CompanionService : AccessibilityService() {
     private val wm by lazy { getSystemService(WindowManager::class.java) }
     private val ui = Handler(Looper.getMainLooper())
     private var target: Node? = null
+    private var generation = 0L
     private var dismissed = false
     private var turn: Turn? = null
     private var original: Selection? = null
@@ -116,6 +117,7 @@ class CompanionService : AccessibilityService() {
         preview = ""
     }
     private fun hide() {
+        generation++
         cancel()
         menu = false
         fallback = null
@@ -246,6 +248,7 @@ class CompanionService : AccessibilityService() {
         val node = target ?: return
         if (!node.refresh() || node.protectedField()) { hide(); return }
         val before = node.snapshot()
+        generation++
         original = before
         val session = Turn({ words ->
             preview=words.takeLast(90)
@@ -269,10 +272,35 @@ class CompanionService : AccessibilityService() {
     }
 
     private fun insert(node: Node, before: Selection, words: String): Boolean {
-        val (updated,cursor) = before.insert(words) ?: return false
-        if (!node.refresh() || !node.isFocused || node.protectedField() ||
-            node.snapshot()!=before || locked() || node.maxTextLength in 0 until updated.length ||
-            !node.actionList.contains(Node.AccessibilityAction.ACTION_SET_TEXT)) return false
+        if (!node.refresh() || !node.isFocused || !node.isEditable || node.protectedField() ||
+            node.snapshot()!=before || locked()) return false
+        val edit = before.insert(words)
+        if (edit != null && node.maxTextLength in 1 until edit.first.length) return false
+        // Android 13+ can commit at the editor's own cursor alongside the active keyboard.
+        if (Build.VERSION.SDK_INT >= 33) {
+            val method = inputMethod
+            val editor = method?.currentInputEditorInfo
+            val connection = method?.currentInputConnection
+            if (editor != null && connection != null && method.currentInputStarted) {
+                if (editor.packageName != node.packageName?.toString() ||
+                    sensitive(editor.inputType) || editor.inputType == 0) return false
+                val addition = before.addition(words) ?: words
+                connection.commitText(addition,1,null)
+                // commitText is asynchronous. Never retry a write that might still arrive.
+                val ticket = generation
+                ui.postDelayed({
+                    if (ticket == generation && target == node && !menu && !locked() &&
+                        node.refresh() && node.isFocused && !node.protectedField() &&
+                        node.snapshot() == before && edit?.first != before.text) {
+                        fallback = words
+                        render()
+                    }
+                },500)
+                return true
+            }
+        }
+        val (updated,cursor) = edit ?: return false
+        if (!node.actionList.contains(Node.AccessibilityAction.ACTION_SET_TEXT)) return false
         if (!node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
             putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,updated)
         })) return false
