@@ -48,6 +48,7 @@ class CompanionService : AccessibilityService() {
     private val ui = Handler(Looper.getMainLooper())
     private var target: Node? = null
     private var generation = 0L
+    private var writeId=0L
     private var verifying:Selection? = null
     private var anchorX = 0
     private var dismissed = false
@@ -116,6 +117,7 @@ class CompanionService : AccessibilityService() {
             if (!node.refresh() || !node.isFocused || node.protectedField()) { hide(); return }
             val current=node.snapshot()
             if (verifying!=null && current.text!=verifying?.text) {
+                Diagnostics.status(writeId,"Promjena polja zabilježena")
                 verifying=null
                 generation++
             }
@@ -346,6 +348,7 @@ class CompanionService : AccessibilityService() {
             sync()
             if (turn == null || node != target) return@Turn
             val current=original ?: return@Turn
+            val report=turn?.resultId ?: 0L
             val continuous=draft!=null
             val waiting=draft?.waiting==true
             val output=words?.let { formatted(it) }
@@ -356,7 +359,10 @@ class CompanionService : AccessibilityService() {
             when {
                 error!=null -> toast(error)
                 words.isNullOrBlank() -> if (!continuous) toast("No speech detected")
-                waiting || !insert(node,current,output ?: words) -> fallback=words
+                waiting || !insert(node,current,output ?: words,report) -> {
+                    Diagnostics.status(report,"Ponuđen Copy")
+                    fallback=words
+                }
             }
             render()
         }
@@ -368,7 +374,8 @@ class CompanionService : AccessibilityService() {
                 if (turn!==session || node!=target) return@part
                 val current=original ?: return@part
                 val words=formatted(raw)
-                if (state.waiting || !insert(node,current,words)) {
+                if (state.waiting || !insert(node,current,words,session.resultId)) {
+                    Diagnostics.status(session.resultId,"Ponuđen Copy")
                     cancel()
                     fallback=words
                     render()
@@ -383,7 +390,7 @@ class CompanionService : AccessibilityService() {
         Dictation.start(this,session)
     }
 
-    private fun insert(node: Node, before: Selection, words: String): Boolean {
+    private fun insert(node: Node, before: Selection, words: String, report:Long): Boolean {
         if (!node.refresh() || !node.isFocused || !node.isEditable || node.protectedField() ||
             node.snapshot()!=before || locked()) return false
         val edit = before.insert(words)
@@ -400,6 +407,8 @@ class CompanionService : AccessibilityService() {
                 connection.commitText(addition,1,null)
                 // commitText is asynchronous. Never retry a write that might still arrive.
                 val ticket = ++generation
+                writeId=report
+                Diagnostics.status(report,"commitText zatražen")
                 verifying=before
                 refresh()
                 ui.postDelayed({
@@ -408,6 +417,7 @@ class CompanionService : AccessibilityService() {
                     if (target == node && !menu && !locked() &&
                         node.refresh() && node.isFocused && !node.protectedField() &&
                         node.snapshot() == before && edit?.first != before.text) {
+                        Diagnostics.status(report,"Unos nije potvrđen · Copy")
                         if (draft!=null) cancel()
                         fallback = words
                         render()
@@ -421,6 +431,7 @@ class CompanionService : AccessibilityService() {
         if (!node.performAction(Node.ACTION_SET_TEXT,Bundle().apply {
             putCharSequence(Node.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,updated)
         })) return false
+        Diagnostics.status(report,"ACTION_SET_TEXT prihvaćen")
         if (node.refresh() && node.isFocused && node.text?.toString()==updated)
             node.performAction(Node.ACTION_SET_SELECTION,Bundle().apply {
                 putInt(Node.ACTION_ARGUMENT_SELECTION_START_INT,cursor)

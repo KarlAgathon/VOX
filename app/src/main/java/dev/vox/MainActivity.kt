@@ -183,6 +183,7 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton(onClick={startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))}) { Text("Manage input methods") }
                         TextButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()}) { Text("Choose keyboard") }
                         Heading("Privacy & diagnostics")
+                        DiagnosticPanel()
                         Text("Recording starts only on tap. No audio files, network access or telemetry. Copy sends the result to your system clipboard only when you choose it.")
                         Text("VOX 0.1.5   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
                         Text("Models  ${home.listFiles()?.sumOf { it.length() }?.div(1048576) ?: 0} MiB")

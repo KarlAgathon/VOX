@@ -61,13 +61,15 @@ class VoiceIme : InputMethodService() {
             connection.getSelectedText(0)?.toString(),connection.getTextAfterCursor(256,0)?.toString())
         val initial = contextText()
         val session = Turn({ button.text=it.takeLast(70).ifBlank { "Listening…" } }) { words,error ->
+            val report=turn?.resultId ?: 0L
             reset()
             if (!visible || locked() || connection !== currentInputConnection || sensitive(currentInputEditorInfo.inputType)) return@Turn
             if (words.isNullOrBlank()) toast(error ?: "No speech detected")
             else if (initial!=contextText() || !connection.commitText(words,1)) {
+                Diagnostics.status(report,"IME · Copy")
                 pending=words
                 button.setText(R.string.copy)
-            }
+            } else Diagnostics.status(report,"IME · commitText prihvaćen")
         }
         turn=session
         button.setText(R.string.listening)

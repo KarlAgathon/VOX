@@ -80,3 +80,9 @@ The Bosnian recognizer occasionally emits a 40 ms “Hvala” in silence. VOX ig
 Standardni bosanski is enabled by default for Bosnian, including Auto when BS is detected. It applies offline spelling, selected agreement rules and a limited vocabulary of standard Ijekavian forms. It cannot infer every dialect or intended pronoun. Disable it for verbatim dialect and turn off the separate spelling rules if needed.
 
 The generative editor, its native library and all rewriting commands have been removed. Opening VOX cleans up its private imported copy and temporary import. Any original download is left untouched. For digit sequences use cifre nula šest jedan, digits zero six one or Ziffern null sechs eins. A single digit word without a sequence remains literal.
+
+### Diagnostics and TXT export
+
+Open Privacy & diagnostics → Dijagnostika. The last 40 segments are kept in process memory with timings, settings, signal level and input action status. After-stop latency starts at the end of capture or the segmentation boundary, after the chosen pause. A field change is an observation, not proof that the message was sent or that the text matched exactly.
+
+For accuracy testing, choose Bilježi tekst 15 minuta before dictation. Test only with non-sensitive phrases. VOX retains the recognized transcript and formatted output up to 4000 characters per segment in memory. Enter the intended transcript for a word error rate and a score clamped at zero. Case and punctuation are ignored. Missing references are unscored. Stop capture to prevent new text samples and clear diagnostics to erase in-memory history. Export uses the system file picker. An additional checkbox is required to include test text and references. Review the TXT before sharing. No automatic uploads.

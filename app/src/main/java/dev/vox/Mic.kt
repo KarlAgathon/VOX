@@ -17,6 +17,9 @@ const val failed = "Could not recognize speech. Check models and try again."
 class Turn(val update: (String) -> Unit, val done: (String?, String?) -> Unit) {
     @Volatile var stop = false
     @Volatile var cancelled = false
+    @Volatile var trace=Diagnostics.begin()
+    var resultId=0L
+    val endpoints=java.util.concurrent.ConcurrentLinkedQueue<Long>()
     var segment: ((String)->Unit)? = null
     @Volatile var language = ""
     var terms:MixedTerms? = null
@@ -42,6 +45,8 @@ object Dictation {
     fun finish(turn: Turn, result: String?, error: String?) {
         if (active !== turn) return
         active = null
+        if (error!=null || turn.cancelled) turn.trace.complete(turn.language,
+            if (turn.cancelled) "Prekinuto" else error.orEmpty())
         if (!turn.cancelled) turn.done(result,error)
     }
 }
@@ -137,7 +142,10 @@ class Mic : Service() {
                 check(queue.offer(if (n==block.size) block else block.copyOf(n)))
                 if (quick && native.pause(detector,block,frames)) {
                     if (turn.segment==null) turn.stop=true
-                    else check(queue.offer(boundary))
+                    else {
+                        turn.endpoints.add(Diagnostics.now())
+                        check(queue.offer(boundary))
+                    }
                 }
                 if (timeout > 0 && quiet >= rate*timeout) turn.stop = true
             }
@@ -168,6 +176,8 @@ class Mic : Service() {
         val format = prefs.getBoolean("format",true)
         val configured = prefs.getString("lang","auto")!!
         var language = configured
+        val settings="odabir=$configured quick=${prefs.getBoolean("quick",false)} pauza_ms=${prefs.getInt("pause",22)*32} nastavak=${turn.segment!=null} završni=$refine interpunkcija=$punctuation format=$format standardBS=${prefs.getBoolean("standardBs",true)} rječnik=${prefs.getBoolean("mixed",true)} cifre=${prefs.getBoolean("digits",true)} pravopis=${prefs.getBoolean("polish",false)}"
+        turn.trace.settings=settings
         val vadFile = File(home,vad)
         var stream = 0L
         var text: Transcript? = null
@@ -175,6 +185,7 @@ class Mic : Service() {
             try { capture(turn,queue) }
             catch (e: Exception) { failure = e }
             finally {
+                turn.endpoints.add(Diagnostics.now())
                 if (!queue.offer(end)) {
                     failure = IllegalStateException()
                     queue.clear()
@@ -191,6 +202,9 @@ class Mic : Service() {
                 if (turn.cancelled) return ""
                 if (block === end) failure?.let { throw it }
                 val finish=block===end || block===boundary
+                val trace=turn.trace
+                if (finish) trace.endpoint=turn.endpoints.poll() ?: 0L
+                else trace.audio(block,queue.size)
                 if (finish && stream==0L && count==0) {
                     if (block===end) return ""
                     continue
@@ -202,15 +216,21 @@ class Mic : Service() {
                     count += n
                     if (count < next && !finish) continue
                     if (count == 0) return ""
+                    val lidStart=Diagnostics.now()
                     language = checkNotNull(native.detect(File(home,lid).readBytes(),vadFile.readBytes(),prefix,count))
+                    trace.processing+=Diagnostics.now()-lidStart
                     if (language.isEmpty()) {
+                        if (finish || count>=prefix.size-1600) {
+                            trace.complete("auto","Jezik nije utvrđen")
+                            if (!finish || block!==end) turn.trace=Diagnostics.begin().also { it.settings=settings }
+                        }
                         if (block === end) return ""
                         if (finish || count >= prefix.size-1600) {
                             if (turn.segment==null) return ""
                             count=0
                             next=48000
                             language=configured
-                    turn.language=""
+                            turn.language=""
                             continue
                         }
                         language = "auto"
@@ -220,6 +240,7 @@ class Mic : Service() {
                     samples = prefix
                     n = count
                 }
+                val work=Diagnostics.now()
                 if (stream == 0L) {
                     stream = native.open(File(home,packs.getValue(language)).path,vadFile.path,language,refine,if (format) File(home,para).path else null)
                     if (language=="bs" && prefs.getBoolean("mixed",true)) {
@@ -234,17 +255,26 @@ class Mic : Service() {
                     val events = native.feed(stream,samples,n).decodeToString()
                     if (events != "[]") {
                         val preview = text!!.read(events)
+                        if (trace.first<0 && preview.isNotBlank()) trace.first=Diagnostics.now()-trace.start
                         ui.post { if (!turn.cancelled && running === turn) turn.update(preview) }
                     }
                 }
+                trace.processing+=Diagnostics.now()-work
                 if (finish) {
+                    trace.finish=Diagnostics.now()
                     val final=text!!.read(native.feed(stream,null,0).decodeToString(),true)
                     native.close(stream)
                     stream=0L
                     val edited=edit(turn,turn.terms?.restore(final) ?: final)
                     val numbered=if (prefs.getBoolean("digits",true)) dictateDigits(edited,language) else edited
                     val result=if (format) formatSpeech(numbered,language) else numbered
-                    if (block===end) return result
+                    trace.processing+=Diagnostics.now()-trace.finish
+                    if (!turn.cancelled) trace.complete(language,if(result.isBlank()) "Bez teksta" else "Rezultat spreman",final,result)
+                    if (block===end) {
+                        turn.resultId=trace.id
+                        return result
+                    }
+                    turn.trace=Diagnostics.begin().also { it.settings=settings }
                     turn.terms=null
                     language=configured
                     turn.language=""
@@ -253,6 +283,7 @@ class Mic : Service() {
                     text=null
                     ui.post {
                         if (!turn.cancelled && running===turn) {
+                            turn.resultId=trace.id
                             if (result.isNotBlank()) turn.segment?.invoke(result)
                             if (!turn.cancelled) turn.update("")
                         }
