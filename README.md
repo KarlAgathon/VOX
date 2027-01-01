@@ -1,4 +1,4 @@
-# VOX 0.1.3 · Android debug MVP
+# VOX 0.1.4 · Android debug MVP
 
 On-device dictation companion for ARM64 phones running Android 10 or later. VOX does not change your default keyboard. The normal mode uses an Android accessibility overlay and requires explicit microphone and accessibility consent.
 
@@ -43,7 +43,7 @@ The output is `app/build/outputs/apk/debug/app-debug.apk`. The workflow under .g
 - Modern Android may reject a microphone foreground service or silence background input. The voice-only IME is also subject to platform policy. Recording is bounded by an in-memory queue, with failure on excessive recognition backlog. AUTO gives up after about 12 seconds without detected speech. The optional 3–10 second timer uses a fixed energy threshold. Quick chat uses Silero and takes precedence. Disabling high accuracy selects greedy low-CPU processing. TinyASR still finalizes the stream.
 - See TESTING.md for verified results and outstanding device tests.
 
-## 0.1.3 release candidate
+## 0.1.4 release candidate
 
 Run `./gradlew testReleaseUnitTest lintRelease assembleRelease` after the native build. For offline signing, set VOX_KEY_DIR to the protected directory containing vox.p12 (alias vox) and the password file named password. Run `scripts/sign.sh` to sign and verify. Keep the private key and password out of Git, APKs, logs and Actions artifacts. Back up the key securely to preserve future update compatibility.
 
@@ -53,9 +53,9 @@ The release variant disables debugging. The launcher disclosure explains why And
 
 Enable Quick chat under Get started. Tap V once and speak. After Silero detects speech followed by about 0.7 seconds of quiet, VOX finishes recognition and inserts the result once. Only the user sends it. Long pauses can end a message early. Tap V again to finish manually in noise. For short messages choose a language directly to skip language detection. High-accuracy final pass can be turned off to reduce computation.
 
-Automatic corrections and the generative editor are opt-in. See the 0.1.3 notes below.
+Automatic corrections and the generative editor are opt-in. See the 0.1.4 notes below.
 
-## VOX 0.1.3
+## VOX 0.1.4
 
 Quick chat offers pauses from 0.48 to 5 seconds. Enable Keep listening after insert for the floating V to commit each phrase and continue recording. The same microphone stays active until stopped. Sending a message is always manual. Clearing a VOX draft is supported when the editor stays focused and the keyboard remains visible. Changing focus, editing the text, locking or closing the keyboard stops the session. A later cancellation leaves previously inserted phrases in place. The optional VOX keyboard remains single-turn. The recognizer keeps one set of model weights warm and starts a fresh session per phrase.
 
@@ -68,3 +68,9 @@ For generative editing, download one supported Qwen3 GGUF via an external browse
 ### Formatting
 
 Paragraphs, lists & quotes enables the official TinyPar pack from the same pinned TelegramMessenger/TinyASR revision. It estimates breaks in longer transcripts. For explicit breaks say novi pasus, new paragraph or neuer Absatz. Use prvo … drugo … treće, first … second … third or erstens … zweitens … drittens for dash lists. Use citiram … kraj citata, open quote … end quote or ich zitiere … Ende des Zitats for quotes. Unmarked lists and theme changes are ambiguous. Turn formatting off for literal dictation. With continuous mode, New paragraph after each insert creates a blank line between chunks of an unsent draft.
+
+### 0.1.4 response and insertion changes
+
+Bosnian commands accept an optional OK or Okej prefix. During offline editing tap V to end the session and skip the current rewrite. A 20 second default wait prevents a slow editor from blocking dictation indefinitely. Enable the 90 second option for longer edits. A skipped rewrite uses basic corrections for newly dictated text and leaves a selected draft alone. Only weights are reused for up to a minute between edits. No past prompts or conversation history are passed into the next request.
+
+A new tap on V dismisses an unclaimed Copy option and begins another dictation. The app waits for acknowledgement of asynchronous commits without repeating them. Copy remains an explicit fallback when a write cannot be confirmed.

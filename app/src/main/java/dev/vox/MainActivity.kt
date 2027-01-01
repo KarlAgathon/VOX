@@ -165,6 +165,8 @@ class MainActivity : ComponentActivity() {
                         }
                         Heading("Offline writing")
                         Toggle("commands","Voice commands",false)
+                        Toggle("longEdit","Allow up to 90 seconds for AI editing",false)
+                        Text("Default limit is 20 seconds. Tap V during editing to stop and use the original dictation. A selected draft stays unchanged if skipped.")
                         Text("Say a command followed by your message in one turn, or select a draft and say the command alone. Review before sending.")
                         Text("BS   Ispravi akademski · Ispravi gramatiku · Skrati tekst\nEN   Rewrite academically · Fix grammar · Shorten text\nDE   Akademisch umformulieren · Grammatik korrigieren · Text kürzen")
                         Text("For AI editing download one Qwen3 model in your browser, then import the file. Larger models need more memory. Small models can change meaning or language. Normal dictation stays fast.")
@@ -192,7 +194,7 @@ class MainActivity : ComponentActivity() {
                         TextButton(onClick={getSystemService(InputMethodManager::class.java).showInputMethodPicker()}) { Text("Choose keyboard") }
                         Heading("Privacy & diagnostics")
                         Text("Recording starts only on tap. No audio files, network access or telemetry. Copy sends the result to your system clipboard only when you choose it.")
-                        Text("VOX 0.1.3   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
+                        Text("VOX 0.1.4   •   ARM64   •   Android API ${android.os.Build.VERSION.SDK_INT}")
                         Text("Models  ${home.listFiles()?.sumOf { it.length() }?.div(1048576) ?: 0} MiB")
                         Text("Telegram TinyASR  •  Apache 2.0\nSilero VAD  •  MIT",fontSize=13.sp)
                         Spacer(Modifier.height(15.dp))

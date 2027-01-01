@@ -133,4 +133,31 @@ class VoxTest {
         assertTrue(d.accept(Selection("",0,0)))
         assertEquals("Novi",d.nextPart("Novi",true))
     }
+
+    @Test fun spokenLeadIn() {
+        for (prefix in listOf("OK, ", "Okej. ", "")) {
+            assertEquals(Request("bs","academic","Ja sam dobio pismo."),
+                request(prefix+"ispravi akademski, Ja sam dobio pismo.","bs"))
+        }
+        assertNull(request("OK, sve je u redu.","bs"))
+    }
+    @Test fun editorWithoutCursor() {
+        val d=Draft(Selection("AB",-1,-1))
+        d.expect("X")
+        assertTrue(d.waiting)
+        assertFalse(d.accept(Selection("AXC",-1,-1)))
+        assertTrue(d.accept(Selection("AXB",2,2)))
+        assertFalse(d.waiting)
+        assertTrue(d.accept(Selection("",0,0)))
+    }
+    @Test fun delayedCursor() {
+        val d=Draft(Selection("",0,0))
+        d.expect("Zdravo")
+        assertTrue(d.accept(Selection("Zdravo",0,0)))
+        assertTrue(d.waiting)
+        assertTrue(d.accept(Selection("Zdravo",-1,-1)))
+        assertTrue(d.accept(Selection("Zdravo",6,6)))
+        assertFalse(d.waiting)
+        assertFalse(d.accept(Selection("Zdravo",3,3)))
+    }
 }

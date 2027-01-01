@@ -5,6 +5,16 @@
 #include <vector>
 #include <chrono>
 #include <mutex>
+#include <sys/stat.h>
+
+// All calls, including eviction, run on the editor's single worker.
+// Cache only read-only weights. Each request gets a fresh context and sampler.
+static std::unique_ptr<llama_model, decltype(&llama_model_free)> weights(nullptr, llama_model_free);
+static struct stat loaded{};
+
+extern "C" JNIEXPORT void JNICALL Java_dev_vox_Editor_release(JNIEnv *, jobject) {
+    weights.reset();
+}
 
 extern "C" JNIEXPORT jbyteArray JNICALL Java_dev_vox_Editor_generate(
         JNIEnv *env, jobject, jstring path, jbyteArray input, jobject signal) {
@@ -24,10 +34,18 @@ extern "C" JNIEXPORT jbyteArray JNICALL Java_dev_vox_Editor_generate(
         params.n_gpu_layers = 0;
         auto filename = env->GetStringUTFChars(path, nullptr);
         if (!filename) return nullptr;
-        auto raw = llama_model_load_from_file(filename, params);
+        struct stat current{};
+        if (stat(filename, &current) || current.st_dev != loaded.st_dev ||
+            current.st_ino != loaded.st_ino || current.st_size != loaded.st_size ||
+            current.st_mtime != loaded.st_mtime) weights.reset();
+        if (!weights && !abort()) {
+            weights.reset(llama_model_load_from_file(filename, params));
+            loaded = current;
+        }
+        auto raw = weights.get();
         env->ReleaseStringUTFChars(path, filename);
-        std::unique_ptr<llama_model, decltype(&llama_model_free)> model(raw, llama_model_free);
-        if (!model || abort()) return nullptr;
+
+        if (!raw || abort()) return nullptr;
         auto vocab = llama_model_get_vocab(raw);
         std::string prompt(env->GetArrayLength(input), 0);
         env->GetByteArrayRegion(input, 0, prompt.size(), reinterpret_cast<jbyte *>(prompt.data()));

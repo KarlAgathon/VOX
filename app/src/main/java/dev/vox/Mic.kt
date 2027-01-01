@@ -8,7 +8,8 @@ import android.content.pm.ServiceInfo
 import android.media.*
 import android.os.*
 import java.io.File
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.*
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
 const val blocked = "Microphone unavailable. Check access or use VOX voice input in Settings."
@@ -21,8 +22,39 @@ class Turn(val update: (String) -> Unit, val done: (String?, String?) -> Unit) {
     var selected = ""
     var language = ""
     var terms:MixedTerms? = null
-    val signal = java.util.concurrent.atomic.AtomicBoolean()
-    fun cancel() { cancelled = true; stop = true; signal.set(true) }
+    @Volatile var editing: AtomicBoolean? = null
+    fun finishNow() { stop = true; editing?.set(true) }
+    fun cancel() { cancelled = true; finishNow() }
+}
+
+// Do not make the microphone or a new turn wait for an uninterruptible native model load.
+private object Rewrite {
+    private val worker = ScheduledThreadPoolExecutor(1)
+    private val busy = AtomicBoolean()
+    private var eviction: Future<*>? = null
+
+    fun run(path:String, prompt:String, skip:AtomicBoolean, seconds:Int):String? {
+        if (!busy.compareAndSet(false,true)) return null
+        val job = worker.submit(Callable {
+            try {
+                eviction?.cancel(false)
+                val editor = Editor()
+                try {
+                    editor.generate(path,prompt.encodeToByteArray(),skip)?.decodeToString()
+                } finally {
+                    eviction = worker.schedule({ editor.release() },60,TimeUnit.SECONDS)
+                }
+            } finally { busy.set(false) }
+        })
+        val until = System.nanoTime()+TimeUnit.SECONDS.toNanos(seconds.toLong())
+        while (!skip.get() && System.nanoTime()<until) {
+            try { return job.get(80,TimeUnit.MILLISECONDS) }
+            catch (_:TimeoutException) { /* Check for a tap during prompt evaluation. */ }
+            catch (_:ExecutionException) { return null }
+        }
+        skip.set(true)
+        return null
+    }
 }
 
 // Session ownership and UI callbacks are confined to the main looper.
@@ -168,14 +200,18 @@ class Mic : Service() {
             notice("Text too long or unsupported. AI editing skipped.")
             return if (req.body.isBlank()) "" else fallback
         }
-        ui.post { if (!turn.cancelled && running===turn) turn.update("Editing offline…") }
-        Native().trim()
+        val skip=AtomicBoolean()
+        turn.editing=skip
         val result=try {
-            Editor().generate(OfflineEditor.file(this).path,prompt(r).encodeToByteArray(),turn.signal)
-                ?.decodeToString()?.let { validateEdit(r,it) }
-        } catch (_:Exception) { null } catch (_:LinkageError) { null }
-        if (result==null || turn.terms?.retained(r.body,result)==false) {
-            notice("AI edit unavailable. Check the original text.")
+            if (turn.cancelled) return ""
+            ui.post { if (!turn.cancelled && running===turn && turn.editing===skip)
+                turn.update("Editing offline • Tap V to skip") }
+            Native().trim()
+            val seconds=if (prefs.getBoolean("longEdit",false)) 90 else 20
+            Rewrite.run(OfflineEditor.file(this).path,prompt(r),skip,seconds)?.let { validateEdit(r,it) }
+        } finally { turn.editing=null }
+        if (skip.get() || result==null || turn.terms?.retained(r.body,result)==false) {
+            notice(if (skip.get()) "AI edit skipped. Check the original text." else "AI edit unavailable. Check the original text.")
             return if (req.body.isBlank()) "" else fallback
         }
         return turn.terms?.restore(result) ?: result

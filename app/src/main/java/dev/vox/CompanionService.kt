@@ -38,14 +38,18 @@ fun Context.copyWords(words: String) {
 private fun Node.protectedField() = isPassword || sensitive(inputType) ||
     (Build.VERSION.SDK_INT >= 34 && isAccessibilityDataSensitive)
 
-private fun Node.snapshot() = Selection(if (isShowingHintText) "" else text?.toString().orEmpty(),
-    textSelectionStart,textSelectionEnd)
+private fun Node.snapshot():Selection {
+    val value=if (isShowingHintText) "" else text?.toString().orEmpty()
+    return if (value.isEmpty()) Selection("",0,0) else Selection(value,textSelectionStart,textSelectionEnd)
+}
 
 class CompanionService : AccessibilityService() {
     private val wm by lazy { getSystemService(WindowManager::class.java) }
     private val ui = Handler(Looper.getMainLooper())
     private var target: Node? = null
     private var generation = 0L
+    private var verifying:Selection? = null
+    private var anchorX = 0
     private var dismissed = false
     private var turn: Turn? = null
     private var original: Selection? = null
@@ -67,11 +71,14 @@ class CompanionService : AccessibilityService() {
     private val poll = object: Runnable {
         override fun run() {
             sync()
-            if (target != null || dismissed) ui.postDelayed(this,250)
+            if (target != null || dismissed) ui.postDelayed(this,if (verifying!=null) 60 else 250)
         }
     }
     override fun onServiceConnected() {
-        panel = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        panel = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addOnLayoutChangeListener { _,_,_,_,_,_,_,_,_ -> clamp() }
+        }
         refresh()
     }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) { refresh() }
@@ -101,11 +108,17 @@ class CompanionService : AccessibilityService() {
             if (node == null) return
             target = node
             val bounds = Rect().also { ime!!.getBoundsInScreen(it) }
-            params.x = prefs.getInt("x",resources.displayMetrics.widthPixels-dp(68))
+            anchorX = prefs.getInt("x",resources.displayMetrics.widthPixels-dp(68))
             params.y = prefs.getInt("y",(bounds.top-dp(104)).coerceAtLeast(0))
             render()
-        } else if (turn != null && original != node.snapshot()) {
+        } else if (turn!=null || verifying!=null) {
+            if (!node.refresh() || !node.isFocused || node.protectedField()) { hide(); return }
             val current=node.snapshot()
+            if (verifying!=null && current.text!=verifying?.text) {
+                verifying=null
+                generation++
+            }
+            if (turn==null || original==current && draft?.waiting!=true) return
             if (draft?.accept(current)==true) original=current
             else {
                 cancel()
@@ -116,6 +129,8 @@ class CompanionService : AccessibilityService() {
     }
 
     private fun cancel() {
+        verifying=null
+        generation++
         turn?.cancel()
         turn = null
         draft = null
@@ -141,7 +156,7 @@ class CompanionService : AccessibilityService() {
         val dm = resources.displayMetrics
         val x = params.x
         val y = params.y
-        params.x = x.coerceIn(0,max(0,dm.widthPixels-panel.width))
+        params.x = (anchorX-icon.left).coerceIn(0,max(0,dm.widthPixels-panel.width))
         params.y = y.coerceIn(0,max(0,dm.heightPixels-panel.height-dp(28)))
         if (panel.parent != null && (x!=params.x || y!=params.y)) wm.updateViewLayout(panel,params)
     }
@@ -179,7 +194,8 @@ class CompanionService : AccessibilityService() {
             }
             setOnTouchListener(Drag())
         }
-        panel.addView(icon,touch,touch)
+        val right=anchorX > resources.displayMetrics.widthPixels/2
+        if (!right) panel.addView(icon,touch,touch)
         when {
             fallback != null -> {
                 chip("Copy text") { fallback?.let { copyWords(it) }; fallback=null; render() }
@@ -200,6 +216,7 @@ class CompanionService : AccessibilityService() {
                 chip("×") { cancel(); render() }
             }
         }
+        if (right) panel.addView(icon,touch,touch)
         if (panel.parent == null) {
             try { wm.addView(panel,params) }
             catch (_: WindowManager.BadTokenException) { hide(); return }
@@ -224,13 +241,13 @@ class CompanionService : AccessibilityService() {
                     val x = (dx+e.rawX).roundToInt()
                     val y = (dy+e.rawY).roundToInt()
                     if (!moving && hypot((x-params.x).toDouble(),(y-params.y).toDouble()) >
-                        ViewConfiguration.get(this@CompanionService).scaledTouchSlop) {
+                        ViewConfiguration.get(this@CompanionService).scaledTouchSlop.coerceAtLeast(dp(12))) {
                         moving=true
                         v.cancelLongPress()
                         v.isPressed=false
                     }
                     if (moving) {
-                        params.x=x
+                        anchorX=x+icon.left
                         params.y=y
                         clamp()
                         if (panel.parent != null) wm.updateViewLayout(panel,params)
@@ -238,7 +255,7 @@ class CompanionService : AccessibilityService() {
                 }
                 MotionEvent.ACTION_UP -> if (moving) {
                     v.isPressed=false
-                    prefs.edit().putInt("x",params.x).putInt("y",params.y).apply()
+                    prefs.edit().putInt("x",params.x+icon.left).putInt("y",params.y).apply()
                     return true
                 }
             }
@@ -247,14 +264,18 @@ class CompanionService : AccessibilityService() {
     }
 
     private fun tap() {
-        if (menu || fallback != null) { menu=false; fallback=null; render(); return }
+        if (menu) { menu=false; render(); return }
+        fallback=null
         if (prefs.getBoolean("buzz",true)) icon.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-        turn?.let { it.stop=true; label.setText(R.string.finishing); return }
+        turn?.let { it.finishNow()
+            label.setText(R.string.finishing)
+            return }
         sync()
         val node = target ?: return
         if (!node.refresh() || node.protectedField()) { hide(); return }
         val before = node.snapshot()
         generation++
+        verifying=null
         original = before
         fun formatted(words:String) =
             draft?.nextPart(words,prefs.getBoolean("paragraphPause",false)) ?: words
@@ -266,7 +287,7 @@ class CompanionService : AccessibilityService() {
             if (turn == null || node != target) return@Turn
             val current=original ?: return@Turn
             val continuous=draft!=null
-            val waiting=draft?.pending!=null
+            val waiting=draft?.waiting==true
             val output=words?.let { formatted(it) }
             turn=null
             draft=null
@@ -288,7 +309,7 @@ class CompanionService : AccessibilityService() {
                 if (turn!==session || node!=target) return@part
                 val current=original ?: return@part
                 val words=formatted(raw)
-                if (state.pending!=null || current.insert(words)==null || !insert(node,current,words)) {
+                if (state.waiting || !insert(node,current,words)) {
                     cancel()
                     fallback=words
                     render()
@@ -319,16 +340,20 @@ class CompanionService : AccessibilityService() {
                 val addition = before.addition(words) ?: words
                 connection.commitText(addition,1,null)
                 // commitText is asynchronous. Never retry a write that might still arrive.
-                val ticket = generation
+                val ticket = ++generation
+                verifying=before
+                refresh()
                 ui.postDelayed({
-                    if (ticket == generation && target == node && !menu && !locked() &&
+                    if (ticket != generation) return@postDelayed
+                    verifying=null
+                    if (target == node && !menu && !locked() &&
                         node.refresh() && node.isFocused && !node.protectedField() &&
                         node.snapshot() == before && edit?.first != before.text) {
                         if (draft!=null) cancel()
                         fallback = words
                         render()
                     }
-                },500)
+                },1400)
                 return true
             }
         }

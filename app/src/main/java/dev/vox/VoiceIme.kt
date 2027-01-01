@@ -55,7 +55,7 @@ class VoiceIme : InputMethodService() {
     private fun tap() {
         if (locked() || sensitive(currentInputEditorInfo.inputType)) return
         pending?.let { copyWords(it); reset(); return }
-        turn?.let { it.stop=true; return }
+        turn?.let { it.finishNow(); return }
         val connection = currentInputConnection ?: return
         fun contextText() = listOf(connection.getTextBeforeCursor(256,0)?.toString(),
             connection.getSelectedText(0)?.toString(),connection.getTextAfterCursor(256,0)?.toString())
